@@ -61,7 +61,7 @@ ${tabs(cid, 'produits')}
 }
 
 function productsPage(tree, ctx) {
-  return layout(`Produits · ${ctx.campaign.name}`, `<div id="app" data-campaign="${ctx.campaign.id}"></div><script id="init" type="application/json">${json(tree)}</script>`,
+  return layout(`Produits · ${ctx.campaign.name}`, `<div id="app" data-campaign="${ctx.campaign.id}" data-margin="${ctx.campaign.margin_bp}" data-vat="${ctx.campaign.vat_bp}"></div><script id="init" type="application/json">${json(tree)}</script>`,
     { admin: true, bar: campaignBar(ctx, '/admin/produits'), script: '<script src="/assets/admin-products.js"></script>' });
 }
 

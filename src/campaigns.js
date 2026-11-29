@@ -60,12 +60,12 @@ function check({ name }) {
 // Copies every product (with variants, sizes, picture, link, description) from one campaign to another.
 function copyCatalog(fromId, toId) {
   const nv = db.prepare('INSERT INTO variants (product_id, name, sort, active) VALUES (?,?,?,?)');
-  const ns = db.prepare('INSERT INTO sizes (product_id, label, name, grams, ml, units, price_cents, sort, active) VALUES (?,?,?,?,?,?,?,?,?)');
+  const ns = db.prepare('INSERT INTO sizes (product_id, label, name, grams, ml, units, cost_e4, price_cents, sort, active) VALUES (?,?,?,?,?,?,?,?,?,?)');
   for (const p of db.prepare('SELECT * FROM products WHERE campaign_id = ? ORDER BY sort, id').all(fromId)) {
-    const pid = Number(db.prepare('INSERT INTO products (campaign_id, name, sort, active, image_url, info_url, description) VALUES (?,?,?,?,?,?,?)')
-      .run(toId, p.name, p.sort, p.active, p.image_url, p.info_url, p.description).lastInsertRowid);
+    const pid = Number(db.prepare('INSERT INTO products (campaign_id, name, sort, active, vat_bp, image_url, info_url, description) VALUES (?,?,?,?,?,?,?,?)')
+      .run(toId, p.name, p.sort, p.active, p.vat_bp, p.image_url, p.info_url, p.description).lastInsertRowid);
     for (const v of db.prepare('SELECT * FROM variants WHERE product_id = ? ORDER BY sort, id').all(p.id)) nv.run(pid, v.name, v.sort, v.active);
-    for (const s of db.prepare('SELECT * FROM sizes WHERE product_id = ? ORDER BY sort, id').all(p.id)) ns.run(pid, s.label, s.name, s.grams, s.ml, s.units, s.price_cents, s.sort, s.active);
+    for (const s of db.prepare('SELECT * FROM sizes WHERE product_id = ? ORDER BY sort, id').all(p.id)) ns.run(pid, s.label, s.name, s.grams, s.ml, s.units, s.cost_e4, s.price_cents, s.sort, s.active);
   }
 }
 
@@ -77,8 +77,8 @@ function create(input) {
   db.exec('BEGIN');
   try {
     // a duplicate keeps the description, order lead time and minimum of the original, but no delivery dates
-    const id = Number(db.prepare('INSERT INTO campaigns (name, slug, header_html, lead_days, min_kind, min_value) VALUES (?,?,?,?,?,?)')
-      .run(c.name, uniqueSlug(slugify(c.name)), copyFrom ? copyFrom.header_html : '', copyFrom ? copyFrom.lead_days : 0, copyFrom ? copyFrom.min_kind : '', copyFrom ? copyFrom.min_value : 0).lastInsertRowid);
+    const id = Number(db.prepare('INSERT INTO campaigns (name, slug, header_html, lead_days, min_kind, min_value, margin_bp, vat_bp) VALUES (?,?,?,?,?,?,?,?)')
+      .run(c.name, uniqueSlug(slugify(c.name)), copyFrom ? copyFrom.header_html : '', copyFrom ? copyFrom.lead_days : 0, copyFrom ? copyFrom.min_kind : '', copyFrom ? copyFrom.min_value : 0, copyFrom ? copyFrom.margin_bp : 0, copyFrom ? copyFrom.vat_bp : 550).lastInsertRowid);
     if (copyFrom) copyCatalog(copyFrom.id, id);
     db.exec('COMMIT');
     return { id };

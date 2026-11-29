@@ -3,6 +3,7 @@
 const db = require('./db');
 const { weightLabel, unitsLabel, volumeLabel } = require('./weight');
 const { unprefix } = require('./basepath');
+const { VAT_RATES, priceCents, costE4FromPrice, parseCost, fmtCost, parsePercent } = require('./pricing');
 
 const fmt = (cents) => (cents / 100).toFixed(2).replace('.', ',');
 function parseEuros(s) {
@@ -24,9 +25,9 @@ function loadTree({ campaignId, forOrder = false }) {
   const sizes = db.prepare('SELECT s.* FROM sizes s JOIN products p ON p.id = s.product_id WHERE p.campaign_id = ? ORDER BY s.sort, s.id').all(campaignId);
   const bought = boughtSets(campaignId);
   const tree = db.prepare('SELECT * FROM products WHERE campaign_id = ? ORDER BY sort, id').all(campaignId).map((p) => ({
-    bought: bought.products.has(p.id), id: p.id, name: p.name, active: !!p.active, image_url: p.image_url, info_url: p.info_url, description: p.description,
+    bought: bought.products.has(p.id), id: p.id, name: p.name, active: !!p.active, vat_bp: p.vat_bp, image_url: p.image_url, info_url: p.info_url, description: p.description,
     variants: variants.filter((v) => v.product_id === p.id).map((v) => ({ bought: bought.variants.has(v.id), id: v.id, name: v.name, active: !!v.active })),
-    sizes: sizes.filter((s) => s.product_id === p.id).map((s) => ({ bought: bought.sizes.has(s.id), id: s.id, label: s.label, name: s.name, grams: s.grams, ml: s.ml, units: s.units, price_cents: s.price_cents, price: fmt(s.price_cents), active: !!s.active })),
+    sizes: sizes.filter((s) => s.product_id === p.id).map((s) => ({ bought: bought.sizes.has(s.id), id: s.id, label: s.label, name: s.name, grams: s.grams, ml: s.ml, units: s.units, price_cents: s.price_cents, price: fmt(s.price_cents), cost: s.cost_e4 == null ? '' : fmtCost(s.cost_e4), active: !!s.active })),
   }));
   if (!forOrder) return tree;
   return tree.filter((p) => p.active).map((p) => ({
@@ -35,7 +36,7 @@ function loadTree({ campaignId, forOrder = false }) {
   })).filter((p) => p.sizes.length && (!p.hadVariants || p.variants.length));
 }
 
-function validate(input) {
+function validate(input, rates) {
   if (!Array.isArray(input) || input.length > 300) return { error: 'Catalogue invalide.' };
   const text = (x, max, what) => {
     const t = String(x ?? '').trim();
@@ -58,6 +59,11 @@ function validate(input) {
       const name = text(p.name, 80, 'Nom de produit');
       if (!name) throw new Error(`Le produit n°${i + 1} n'a pas de nom.`);
       const seenV = new Set(), seenS = new Set();
+      // VAT rate of this product: empty = the campaign's rate
+      const vatText = String(p.vat_bp ?? '').trim();
+      const ownVat = vatText === '' ? null : Number(vatText);
+      if (ownVat !== null && !VAT_RATES.includes(ownVat)) throw new Error(`« ${name} » : taux de TVA invalide.`);
+      const vat = ownVat ?? rates.vat_bp;
       const variants = (p.variants || []).map((v) => {
         const vn = text(v.name, 60, 'Option');
         if (!vn) throw new Error(`« ${name} » : une option n'a pas de nom.`);
@@ -89,12 +95,22 @@ function validate(input) {
         }
         if (seenS.has(label.toLowerCase())) throw new Error(`« ${name} » : le poids « ${label} » existe deux fois.`);
         seenS.add(label.toLowerCase());
-        const cents = parseEuros(s.price);
-        if (Number.isNaN(cents)) throw new Error(`« ${name} » / ${label} : prix invalide (ex. 12,50).`);
-        return { id: Number(s.id) || null, label, name: text(s.name, 30, `« ${name} » / ${label} : nom du prix`), grams, ml, units, price_cents: cents, active: s.active ? 1 : 0 };
+        // the admin gives the purchase price HT; the selling price follows from the campaign's margin and the VAT rate
+        // (a client that only sends a selling price `price` keeps it: its HT is derived from it)
+        let costE4;
+        if (s.cost != null) {
+          costE4 = parseCost(s.cost);
+          if (Number.isNaN(costE4)) throw new Error(`« ${name} » / ${label} : prix d'achat HT invalide (ex. 12,50).`);
+        } else {
+          const given = parseEuros(s.price);
+          if (Number.isNaN(given)) throw new Error(`« ${name} » / ${label} : prix invalide (ex. 12,50).`);
+          costE4 = costE4FromPrice(given, rates.margin_bp, vat);
+        }
+        const cents = priceCents(costE4, rates.margin_bp, vat);
+        return { id: Number(s.id) || null, label, cost_e4: costE4, name: text(s.name, 30, `« ${name} » / ${label} : nom du prix`), grams, ml, units, price_cents: cents, active: s.active ? 1 : 0 };
       });
       if (!sizes.length) throw new Error(`« ${name} » doit avoir au moins un poids avec un prix.`);
-      return { id: Number(p.id) || null, name, active: p.active ? 1 : 0,
+      return { id: Number(p.id) || null, name, active: p.active ? 1 : 0, vat_bp: ownVat,
         description: text(p.description, 300, `« ${name} » : description`),
         image_url: localImage(p.image_url, `« ${name} » : image`), info_url: url(p.info_url, `« ${name} » : lien d'information`), variants, sizes };
     });
@@ -103,8 +119,26 @@ function validate(input) {
 }
 
 // Saves the products of one campaign. Only rows belonging to that campaign are ever updated or deleted.
+// `input` is the list of products, or { products, margin, vat } to change the campaign's margin (% markup on the purchase price)
+// and default VAT rate (basis points) at the same time: every selling price is computed with the new values.
 function saveTree(campaignId, input) {
-  const { clean, error } = validate(input);
+  const rates = db.prepare('SELECT margin_bp, vat_bp FROM campaigns WHERE id = ?').get(campaignId);
+  if (!rates) return { error: 'Campagne introuvable.' };
+  const products = Array.isArray(input) ? input : input && Array.isArray(input.products) ? input.products : null;
+  if (!products) return { error: 'Catalogue invalide.' };
+  if (!Array.isArray(input)) {
+    if (input.margin != null) {
+      const m = String(input.margin).trim() === '' ? 0 : parsePercent(input.margin);
+      if (Number.isNaN(m) || m > 100000) return { error: 'La marge doit être un nombre positif ou nul, en % (ex. 20).' };
+      rates.margin_bp = m;
+    }
+    if (input.vat != null) {
+      const v = Number(String(input.vat).trim());
+      if (!VAT_RATES.includes(v)) return { error: 'Taux de TVA invalide.' };
+      rates.vat_bp = v;
+    }
+  }
+  const { clean, error } = validate(products, rates);
   if (error) return { error };
   const owner = (table) => new Map((table === 'products'
     ? db.prepare('SELECT id, id AS pid FROM products WHERE campaign_id = ?')
@@ -113,18 +147,19 @@ function saveTree(campaignId, input) {
   const keep = { products: new Set(), variants: new Set(), sizes: new Set() };
   db.exec('BEGIN');
   try {
+    db.prepare('UPDATE campaigns SET margin_bp = ?, vat_bp = ? WHERE id = ?').run(rates.margin_bp, rates.vat_bp, campaignId);
     clean.forEach((p, i) => {
       let pid = had.products.has(p.id) ? p.id : null;
-      if (pid) db.prepare('UPDATE products SET name=?, sort=?, active=?, image_url=?, info_url=?, description=? WHERE id=?').run(p.name, (i + 1) * 10, p.active, p.image_url, p.info_url, p.description, pid);
-      else pid = Number(db.prepare('INSERT INTO products (campaign_id, name, sort, active, image_url, info_url, description) VALUES (?,?,?,?,?,?,?)').run(campaignId, p.name, (i + 1) * 10, p.active, p.image_url, p.info_url, p.description).lastInsertRowid);
+      if (pid) db.prepare('UPDATE products SET name=?, sort=?, active=?, vat_bp=?, image_url=?, info_url=?, description=? WHERE id=?').run(p.name, (i + 1) * 10, p.active, p.vat_bp, p.image_url, p.info_url, p.description, pid);
+      else pid = Number(db.prepare('INSERT INTO products (campaign_id, name, sort, active, vat_bp, image_url, info_url, description) VALUES (?,?,?,?,?,?,?,?)').run(campaignId, p.name, (i + 1) * 10, p.active, p.vat_bp, p.image_url, p.info_url, p.description).lastInsertRowid);
       keep.products.add(pid);
       p.variants.forEach((v, j) => {
         if (had.variants.get(v.id) === pid) db.prepare('UPDATE variants SET name=?, sort=?, active=? WHERE id=?').run(v.name, (j + 1) * 10, v.active, v.id), keep.variants.add(v.id);
         else keep.variants.add(Number(db.prepare('INSERT INTO variants (product_id, name, sort, active) VALUES (?,?,?,?)').run(pid, v.name, (j + 1) * 10, v.active).lastInsertRowid));
       });
       p.sizes.forEach((s, j) => {
-        if (had.sizes.get(s.id) === pid) db.prepare('UPDATE sizes SET label=?, name=?, grams=?, ml=?, units=?, price_cents=?, sort=?, active=? WHERE id=?').run(s.label, s.name, s.grams, s.ml, s.units, s.price_cents, (j + 1) * 10, s.active, s.id), keep.sizes.add(s.id);
-        else keep.sizes.add(Number(db.prepare('INSERT INTO sizes (product_id, label, name, grams, ml, units, price_cents, sort, active) VALUES (?,?,?,?,?,?,?,?,?)').run(pid, s.label, s.name, s.grams, s.ml, s.units, s.price_cents, (j + 1) * 10, s.active).lastInsertRowid));
+        if (had.sizes.get(s.id) === pid) db.prepare('UPDATE sizes SET label=?, name=?, grams=?, ml=?, units=?, cost_e4=?, price_cents=?, sort=?, active=? WHERE id=?').run(s.label, s.name, s.grams, s.ml, s.units, s.cost_e4, s.price_cents, (j + 1) * 10, s.active, s.id), keep.sizes.add(s.id);
+        else keep.sizes.add(Number(db.prepare('INSERT INTO sizes (product_id, label, name, grams, ml, units, cost_e4, price_cents, sort, active) VALUES (?,?,?,?,?,?,?,?,?,?)').run(pid, s.label, s.name, s.grams, s.ml, s.units, s.cost_e4, s.price_cents, (j + 1) * 10, s.active).lastInsertRowid));
       });
     });
     // Something already bought cannot be removed (it can be renamed, repriced or hidden). Refund the orders first.
@@ -147,7 +182,7 @@ function saveTree(campaignId, input) {
       for (const id of had[table].keys()) if (!keep[table].has(id)) db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }
-  return { tree: loadTree({ campaignId }) };
+  return { tree: loadTree({ campaignId }), margin_bp: rates.margin_bp, vat_bp: rates.vat_bp };
 }
 
 module.exports = { loadTree, saveTree, parseEuros, fmt };

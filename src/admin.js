@@ -87,7 +87,7 @@ async function saveCatalogue(req, res, url) {
   let input;
   try { input = JSON.parse(await readBody(req, 5e6)); } catch { return sendJson(res, 400, { ok: false, error: 'Requête invalide.' }); }
   const r = catalog.saveTree(campaign.id, input);
-  return r.error ? sendJson(res, 400, { ok: false, error: r.error }) : sendJson(res, 200, { ok: true, tree: r.tree });
+  return r.error ? sendJson(res, 400, { ok: false, error: r.error }) : sendJson(res, 200, { ok: true, tree: r.tree, margin_bp: r.margin_bp, vat_bp: r.vat_bp });
 }
 
 async function admin(req, res, url) {

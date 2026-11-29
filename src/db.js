@@ -77,6 +77,11 @@ const addColumn = (table, column, ddl) => { if (!db.prepare(`PRAGMA table_info($
 addColumn('campaigns', 'lead_days', 'INTEGER NOT NULL DEFAULT 0');
 // volumes (litres / centilitres) are kept in millilitres, next to the weights in grams
 addColumn('sizes', 'ml', 'INTEGER');
+// prices: purchase price HT per size, margin and VAT per campaign (VAT may be overridden per product), see pricing.js
+addColumn('campaigns', 'margin_bp', 'INTEGER NOT NULL DEFAULT 0');     // markup on the purchase price, in basis points (20 % = 2000)
+addColumn('campaigns', 'vat_bp', 'INTEGER NOT NULL DEFAULT 550');      // default VAT rate, in basis points (5,5 % = 550)
+addColumn('products', 'vat_bp', 'INTEGER');                            // NULL = the campaign's rate
+addColumn('sizes', 'cost_e4', 'INTEGER');                              // purchase price HT in ten-thousandths of an euro
 addColumn('order_items', 'ml', 'INTEGER');
 addColumn('orders', 'delivery_date', "TEXT NOT NULL DEFAULT ''");
 addColumn('campaigns', 'min_kind', "TEXT NOT NULL DEFAULT ''");
@@ -164,6 +169,16 @@ function seedProducts(campaignId) {
 if (!db.prepare('SELECT COUNT(*) AS n FROM campaigns').get().n) {
   const cid = Number(db.prepare('INSERT INTO campaigns (name, slug) VALUES (?, ?)').run('Veggie Deli', 'veggie-deli').lastInsertRowid);
   seedProducts(cid);
+}
+
+// Prices entered before the HT / margin / VAT fields existed are kept as they are: their purchase price HT is derived from the
+// selling price with the campaign's rates (so the computed price is exactly the old one).
+{
+  const { costE4FromPrice } = require('./pricing');
+  const todo = db.prepare(`SELECT s.id, s.price_cents, c.margin_bp, COALESCE(p.vat_bp, c.vat_bp) AS vat_bp FROM sizes s
+    JOIN products p ON p.id = s.product_id JOIN campaigns c ON c.id = p.campaign_id WHERE s.cost_e4 IS NULL`).all();
+  const set = db.prepare('UPDATE sizes SET cost_e4 = ? WHERE id = ?');
+  if (todo.length) { db.exec('BEGIN'); for (const r of todo) set.run(costE4FromPrice(r.price_cents, r.margin_bp, r.vat_bp), r.id); db.exec('COMMIT'); }
 }
 
 module.exports = db;

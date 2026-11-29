@@ -310,3 +310,10 @@ body.admin main>.who{display:block;text-align:right;margin:0 0 .6em}
 .modal-box .linkprev{display:block;max-width:100%;max-height:140px;margin:0 auto 1em;border-radius:3px;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .modal-box .linkbox{width:100%;margin:0 0 1.2em;font-family:monospace;font-size:.85rem}
 .modal-actions .copied-msg{align-self:center;margin-right:auto;font-size:.85rem;color:#5a9216}
+/* prices: margin and VAT bar, purchase price HT and computed selling price in the product editor */
+.srow .scost{width:6.5em;text-align:right}.srow .eurht{font-size:.8rem;color:var(--mut)}
+.srow .sttc{min-width:7.5em;font-size:.85rem;font-weight:600;color:var(--ink);white-space:nowrap}.srow .sttc.none{color:var(--mut);font-weight:400}
+.pvat{display:inline-flex;align-items:center;gap:.5em;margin-top:.6em}.pvat select{font:inherit;font-size:.9rem;padding:.25em .4em}
+.pricebar{display:flex;flex-wrap:wrap;align-items:center;gap:.5em 1.4em;margin:0 0 1.2em;padding:.7em 1em;background:#e8f1f4;border-radius:4px}
+.pricebar b{font-weight:600}.pricebar label{display:inline-flex;align-items:center;gap:.4em;margin:0}.pricebar input{width:4.5em;text-align:right}.pricebar select{font:inherit;font-size:.9rem;padding:.25em .4em}
+.pricebar .hint{flex:1 1 100%;margin:0}

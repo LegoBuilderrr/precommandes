@@ -8,6 +8,8 @@ const loadTree = async () => JSON.parse((await (await fetch(B + '/admin/produits
 (async () => {
   // a paid order for "Rôti de dingue": the product and its size must be protected from deletion
   const { DatabaseSync } = require('node:sqlite'); const sdb = new DatabaseSync('/tmp/t4.db');
+  // these checks type prices as if no margin and no VAT applied (TTC = HT); pricing has its own suite
+  sdb.exec('update campaigns set vat_bp=0, margin_bp=0; update sizes set cost_e4 = price_cents * 100');
   const pr = sdb.prepare("select p.id pid, s.id sid from products p join sizes s on s.product_id=p.id where p.name='Rôti de dingue'").get();
   sdb.exec("insert into orders (campaign_id,campaign,first_name,last_name,member_no,email,total_cents,status) values (1,'Veggie Deli','a','b','1','a@b.c',1847,'paid')");
   sdb.prepare("insert into order_items (order_id,product_id,size_id,product,variant,size,unit_cents,qty,grams) values (1,?,?,'Rôti de dingue','','500gr',1847,1,500)").run(pr.pid, pr.sid);
@@ -75,8 +77,8 @@ const loadTree = async () => JSON.parse((await (await fetch(B + '/admin/produits
   assert(d.activeElement && d.activeElement.classList.contains('pname'), 'new product name field focused');
   assert(!$('#save').disabled && $('#status').textContent.includes('non enregistrées'), 'dirty state shown, Save enabled');
   const card = $$('.pcard')[n0];
-  type($('.pname', card), 'Tofu fumé'); type($('.pdesc', card), 'Un tofu fumé maison.'); type($('.slabel', card), '200'); type($('.sprice', card), '4,5');
-  $('.sprice', card).dispatchEvent(new w.Event('blur')); assert($('.sprice', card).value === '4,50', 'price normalised on blur: ' + $('.sprice', card).value);
+  type($('.pname', card), 'Tofu fumé'); type($('.pdesc', card), 'Un tofu fumé maison.'); type($('.slabel', card), '200'); type($('.scost', card), '4,5');
+  $('.scost', card).dispatchEvent(new w.Event('blur')); assert($('.scost', card).value === '4,50', 'price normalised on blur: ' + $('.scost', card).value);
   // add variants
   const addv = $('.addv input', card);
   type(addv, 'nature'); $$('.addv button', card)[0].click();
@@ -85,7 +87,7 @@ const loadTree = async () => JSON.parse((await (await fetch(B + '/admin/produits
   // add second size
   $$('.pbody button', $$('.pcard')[n0]).find((b) => b.textContent.includes('Ajouter un prix')).click();
   assert($$('.srow', $$('.pcard')[n0]).length === 2, 'second size row added');
-  type($$('.slabel', $$('.pcard')[n0])[1], '500'); type($$('.sprice', $$('.pcard')[n0])[1], '10');
+  type($$('.slabel', $$('.pcard')[n0])[1], '500'); type($$('.scost', $$('.pcard')[n0])[1], '10');
   // drag variants: move "basilic" before "nature"
   const drag = (list, from, to, after, axis) => {
     const items = list, src = items[from], dst = items[to];
@@ -135,7 +137,7 @@ const loadTree = async () => JSON.parse((await (await fetch(B + '/admin/produits
   $$('.pbody button', c0()).find((b) => b.textContent.includes('Ajouter un prix')).click();
   assert($$('.sunit option', lastRow()).map((o) => o.value).join() === 'g,kg,cL,L,unit,text', 'unit choices: g, kg, cL, L, unité, texte libre');
   assert($$('.sunit option', lastRow()).find((o) => o.value === 'unit').textContent === 'unité', 'the unit is labelled "unité"');
-  setUnit(lastRow(), 'unit'); type($('.slabel', lastRow()), '6'); type($('.sprice', lastRow()), '30');
+  setUnit(lastRow(), 'unit'); type($('.slabel', lastRow()), '6'); type($('.scost', lastRow()), '30');
   $('#save').click(); await wait();
   let t0 = (await loadTree())[0]; let sz = t0.sizes[t0.sizes.length - 1];
   assert(sz.label === '6 unités' && sz.units === 6 && sz.grams === null, 'unité saved as units: ' + JSON.stringify({ label: sz.label, units: sz.units, grams: sz.grams }));
