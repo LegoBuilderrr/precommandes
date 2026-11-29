@@ -316,4 +316,3 @@ body.admin main>.who{display:block;text-align:right;margin:0 0 .6em}
 .pvat{display:inline-flex;align-items:center;gap:.5em;margin-top:.6em}.pvat select{font:inherit;font-size:.9rem;padding:.25em .4em}
 .pricebar{display:flex;flex-wrap:wrap;align-items:center;gap:.5em 1.4em;margin:0 0 1.2em;padding:.7em 1em;background:#e8f1f4;border-radius:4px}
 .pricebar b{font-weight:600}.pricebar label{display:inline-flex;align-items:center;gap:.4em;margin:0}.pricebar input{width:4.5em;text-align:right}.pricebar select{font:inherit;font-size:.9rem;padding:.25em .4em}
-.pricebar .hint{flex:1 1 100%;margin:0}

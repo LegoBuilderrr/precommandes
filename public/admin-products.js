@@ -206,8 +206,7 @@
     const vat = h('select', { 'aria-label': 'TVA par défaut', onchange: (e) => { CAMPAIGN_VAT = Number(e.target.value); touch(); render(); } },
       VAT_OPTIONS.map(([v, t]) => h('option', { value: String(v), selected: v === CAMPAIGN_VAT }, t)));
     return h('div', { class: 'pricebar' }, h('b', {}, 'Prix de vente'),
-      h('label', {}, 'Marge', margin, '%'), h('label', {}, 'TVA par défaut', vat),
-      h('small', { class: 'hint' }, 'Prix TTC = prix d’achat HT × (1 + marge) × (1 + TVA). Les prix des commandes déjà passées ne changent pas. Une TVA différente peut être choisie pour un produit en particulier.'));
+      h('label', {}, 'Marge', margin, '%'), h('label', {}, 'TVA par défaut', vat));
   }
   // the TTC next to every purchase price (and the price range in the product headers) after a margin change
   function refreshPrices() {
