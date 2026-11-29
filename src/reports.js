@@ -1,5 +1,6 @@
 // Sales figures for the admin: queries behind the Produits / Clients tabs and the two CSV exports.
 const db = require('./db');
+const campaigns = require('./campaigns');
 const { csv, eur } = require('./http');
 
 // Paid sales of one campaign per product / option / price: unpaid orders must not make a product appear with 0 sold.
@@ -45,9 +46,10 @@ const salesByChoice = (campaignId) => db.prepare(`SELECT choice_label, choice, C
 
 const STEP_FR = { prepared: 'Préparée', contacted: 'Contactée', collected: 'Retirée' };
 const ordersCsv = (campaignId) => {
+  const camp = campaigns.byId(campaignId), hasOptions = !!camp && campaigns.optionsOf(camp).length > 0;   // the option column only exists for a campaign with options
   const rows = db.prepare(`SELECT o.*, oi.product, oi.variant, oi.size, oi.size_name, oi.qty, oi.unit_cents, oi.grams, oi.ml FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.campaign_id = ? ORDER BY o.id, oi.id`).all(campaignId);
-  return csv([['Commande', 'Date', 'Statut', 'Prénom', 'Nom', 'Email', 'Commentaire', 'Produit', 'Option', 'Nom du prix', 'Poids (g)', 'Quantité', 'Poids total (g)', 'Prix unitaire (€)', 'Ligne (€)', 'Étape', 'Volume (L)', 'Volume total (L)', 'Option choisie'],
-    ...rows.map((r) => [r.number ?? '', r.created_at, r.status, r.first_name, r.last_name, r.email, r.comment, r.product, r.variant, r.size_name, r.grams ?? (r.ml == null ? r.size : ''), r.qty, r.grams == null ? '' : r.grams * r.qty, eur(r.unit_cents), eur(r.unit_cents * r.qty), STEP_FR[r.step] || '', r.ml == null ? '' : litres(r.ml), r.ml == null ? '' : litres(r.ml * r.qty), r.choice ? `${r.choice_label} : ${r.choice}` : ''])]);
+  return csv([['Commande', 'Date', 'Statut', 'Prénom', 'Nom', 'Email', 'Commentaire', 'Produit', 'Option', 'Nom du prix', 'Poids (g)', 'Quantité', 'Poids total (g)', 'Prix unitaire (€)', 'Ligne (€)', 'Étape', 'Volume (L)', 'Volume total (L)', ...(hasOptions ? ['Option choisie'] : [])],
+    ...rows.map((r) => [r.number ?? '', r.created_at, r.status, r.first_name, r.last_name, r.email, r.comment, r.product, r.variant, r.size_name, r.grams ?? (r.ml == null ? r.size : ''), r.qty, r.grams == null ? '' : r.grams * r.qty, eur(r.unit_cents), eur(r.unit_cents * r.qty), STEP_FR[r.step] || '', r.ml == null ? '' : litres(r.ml), r.ml == null ? '' : litres(r.ml * r.qty), ...(hasOptions ? [r.choice ? `${r.choice_label} : ${r.choice}` : ''] : [])])]);
 };
 
 module.exports = { salesByChoice, salesByProduct, salesTotals, paymentsPerDay, ordersOf, itemsByOrder, totalsCsv, ordersCsv };

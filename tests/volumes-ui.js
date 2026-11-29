@@ -50,7 +50,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert(tc[0].slice(-2).join() === 'Volume (L),Volume total (L)', 'totaux.csv has the volume columns');
   const l33 = tc.find((l) => l.join(';').includes('33')); assert(l33 && l33.slice(3).join('|') === '|2|0|0,33|0,66', 'totaux.csv: 33cL line (' + (l33 && l33.slice(3).join('|')) + ')');
   const oc = cellsOf(await (await fetch(B + `/admin/commandes.csv?c=${cid}`)).text());
-  assert(oc[1].slice(-3, -1).join('|') === '0,33|0,66', 'commandes.csv: volume per unit and for the line (' + oc[1].slice(-3, -1).join('|') + ')');
+  assert(oc[1].slice(-2).join('|') === '0,33|0,66', 'commandes.csv: volume per unit and for the line (' + oc[1].slice(-2).join('|') + ')');
   // what is sold keeps its volume on the order lines, and a copy of the campaign keeps the volumes
   const { DatabaseSync: D2 } = require('node:sqlite');
   r = await post('/admin/campagnes/creer', form({ name: 'Boissons bis', copyFrom: String(cid) })); const cid2 = Number(/c=(\d+)/.exec(r.headers.get('location'))[1]);

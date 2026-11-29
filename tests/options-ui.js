@@ -64,8 +64,9 @@ const cellsOf = (t) => t.replace(/^﻿/, '').trim().split(/\r?\n/).map((l) => l.
   // ---- admin views
   html = await (await fetch(B + `/admin/commandes?c=${cid}&mode=clients`)).text();
   assert(/Association à soutenir : <b>Projet Togo<\/b>/.test(html) && /Association à soutenir : <b>Isar’AMAP<\/b>/.test(html), 'Clients tab: the option of each order');
+  assert(/Association à soutenir \(commandes payées\)/.test(html) && html.includes(`<td>Projet Togo<td class="num">1<td class="num">${(o.total_cents / 100).toFixed(2).replace('.', ',')} €`), 'Clients tab: paid orders and amount per option');
   html = await (await fetch(B + `/admin/commandes?c=${cid}&mode=produits`)).text();
-  assert(/Association à soutenir \(commandes payées\)/.test(html) && html.includes(`<td>Projet Togo<td class="num">1<td class="num">${(o.total_cents / 100).toFixed(2).replace('.', ',')} €`), 'Produits tab: paid orders and amount per option');
+  assert(!/commandes payées\)/.test(html) && !html.includes('Projet Togo') && !html.includes('Association à soutenir'), 'Produits tab: no option anywhere');
   const oc = cellsOf(await (await fetch(B + `/admin/commandes.csv?c=${cid}`)).text());
   assert(oc[0][oc[0].length - 1] === 'Option choisie' && oc.some((l) => l[l.length - 1] === 'Association à soutenir : Projet Togo'), 'commandes.csv: an "Option choisie" column');
   html = await (await fetch(B + `/retour?o=${o.id}`)).text(); assert(html.includes('Association à soutenir') && html.includes('Projet Togo'), 'confirmation page: the chosen option');
@@ -75,6 +76,8 @@ const cellsOf = (t) => t.replace(/^﻿/, '').trim().split(/\r?\n/).map((l) => l.
   const c2 = sdb.prepare('select options_title t, options_json j from campaigns where id=?').get(cid2); assert(c2.t === 'Association à soutenir' && c2.j === before, 'duplicating a campaign copies the options');
   // clearing them removes the question from the shop
   r = await save([['options_title', ''], ['option_title', ''], ['option_description', '']]); html = await shop(); assert(camp().j === '[]' && !html.includes('class="choices"'), 'emptying the list removes the choice from the shop');
+  html = await (await fetch(B + `/admin/commandes?c=${cid}&mode=clients`)).text(); const csvNo = cellsOf(await (await fetch(B + `/admin/commandes.csv?c=${cid}`)).text());
+  assert(!html.includes('Projet Togo') && !/commandes payées\)/.test(html) && !csvNo[0].includes('Option choisie') && csvNo.every((l) => !l.join(';').includes('Projet Togo')), 'a campaign without options: no option in the Clients tab, no table, no CSV column');
   await save([['options_title', 'Association à soutenir'], ['option_title', 'Isar’AMAP'], ['option_description', 'x']]);
 
   // ---- the campaign form's add / remove buttons

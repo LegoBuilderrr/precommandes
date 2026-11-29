@@ -104,8 +104,8 @@ async function admin(req, res, url) {
     if (p === '/admin/commandes') {
       const totals = reports.salesTotals(cid);
       return send(res, 200, url.searchParams.get('mode') === 'clients'
-        ? v.ordersPage(reports.ordersOf(cid), reports.itemsByOrder(), msg, ctx(), totals)
-        : v.dashboard(totals, reports.salesByProduct(cid), reports.paymentsPerDay(cid), msg, ctx(), reports.salesByChoice(cid)));
+        ? v.ordersPage(reports.ordersOf(cid), reports.itemsByOrder(), msg, ctx(), totals, reports.salesByChoice(cid))
+        : v.dashboard(totals, reports.salesByProduct(cid), reports.paymentsPerDay(cid), msg, ctx()));
     }
     if (p === '/admin/produits') return send(res, 200, v.productsPage(catalog.loadTree({ campaignId: cid }), ctx()));
     if (p === '/admin/totaux.csv') return send(res, 200, reports.totalsCsv(cid), CSV_TYPE, download('totaux-par-produit.csv'));

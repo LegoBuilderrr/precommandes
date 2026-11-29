@@ -38,7 +38,7 @@ const tabs = (cid, mode) => `<div class="tabs"><a class="tab${mode === 'produits
 const kpis = (k) => `<div class="kpis"><div class="kpi"><b>${euros(k.paid_cents)}</b>encaissé (${k.paid_orders} commandes)</div>
 <div class="kpi"><b>${fmtKg(k.paid_grams)}</b>total${k.paid_noweight ? `<small class="hint">${k.paid_noweight} article(s) sans poids non comptés</small>` : ''}</div>${k.paid_ml ? `<div class="kpi"><b>${fmtVolume(k.paid_ml)}</b>volume total</div>` : ''}${k.refunded_orders ? `<div class="kpi"><b>${euros(k.refunded_cents)}</b>remboursé (${k.refunded_orders} commandes)</div>` : ''}</div>`;
 
-function dashboard(k, rows, perDay, msg, ctx, byChoice = []) {
+function dashboard(k, rows, perDay, msg, ctx) {
   const byProduct = new Map();
   for (const r of rows) {
     const g = byProduct.get(r.product) || { name: r.product, lines: [] };
@@ -56,8 +56,6 @@ ${kpis(k)}
 <div class="actions"><a class="btn" href="/admin/totaux.csv?c=${cid}">Télécharger (CSV)</a></div>
 ${tabs(cid, 'produits')}
 <table class="sales"><tr><th>Produit<th class="num">Vendus<th class="num">${measureTitle}</tr>${table || '<tr><td colspan="3">Aucune vente pour le moment.</tr>'}</table>
-${byChoice.length ? `<h2 class="spaced">${esc(byChoice[0].choice_label)} (commandes payées)</h2><table class="choicetab"><tr><th>Option<th class="num">Commandes<th class="num">Montant</tr>${
-    byChoice.map((c) => `<tr><td>${esc(c.choice)}<td class="num">${c.orders}<td class="num">${euros(c.cents)}</tr>`).join('')}</table>` : ''}
 <h2 class="spaced">Par jour (paiements reçus)</h2><table class="days"><tr><th>Jour<th class="num">Commandes<th class="num">Montant</tr>${
     perDay.map((d) => `<tr><td>${esc(d.day)}<td class="num">${d.n}<td class="num">${euros(d.cents)}</tr>`).join('') || '<tr><td colspan="3">—</tr>'}</table>`,
   { admin: true, bar: campaignBar(ctx, '/admin/commandes', 'produits') });
@@ -71,8 +69,9 @@ function productsPage(tree, ctx) {
 // Orders that never got paid (checkout abandoned or refused, or HelloAsso unreachable): hidden until the box under the table is ticked.
 const UNPAID = ['pending', 'failed'];
 
-function ordersPage(orders, itemsByOrder, msg, ctx, k) {
+function ordersPage(orders, itemsByOrder, msg, ctx, k, byChoice = []) {
   const cid = ctx.campaign.id;
+  const hasOptions = optionsOf(ctx.campaign).length > 0;      // the option of each order is only shown for a campaign that has options
   const nUnpaid = orders.filter((o) => UNPAID.includes(o.status)).length;
   const rows = orders.map((o) => {
     const refund = o.status === 'paid' && ctx.canRefund
@@ -86,13 +85,15 @@ function ordersPage(orders, itemsByOrder, msg, ctx, k) {
     // only a paid order can be ticked (bulk step change); the data-* attributes feed the column sorting
     const pick = o.status === 'paid' ? `<input type="checkbox" class="rowsel" data-id="${o.id}" aria-label="Sélectionner la commande n°${o.number}">` : '';
     return `<tr${UNPAID.includes(o.status) ? ' class="unpaid"' : ''} data-id="${o.id}" data-num="${o.number ?? ''}" data-date="${esc(o.created_at)}" data-name="${esc(`${o.last_name} ${o.first_name}`.toLowerCase())}"><td class="sel">${pick}<td>${o.number ?? '—'}${o.demo ? '<br><small class="pill demo">démo</small>' : ''}<td>${esc(o.created_at)}<td>${esc(o.first_name)} ${esc(o.last_name)}<br>${esc(o.email)}` +
-      `<td>${(itemsByOrder.get(o.id) || []).map(lineText).join('<br>')}${orderWeight(itemsByOrder.get(o.id))}${o.comment ? `<br><i>${esc(o.comment)}</i>` : ''}${o.choice ? `<br><small class="hint">${esc(o.choice_label)} : <b>${esc(o.choice)}</b></small>` : ''}<td class="num">${euros(o.total_cents)}${refund ? `<br>${refund}` : ''}` +
+      `<td>${(itemsByOrder.get(o.id) || []).map(lineText).join('<br>')}${orderWeight(itemsByOrder.get(o.id))}${o.comment ? `<br><i>${esc(o.comment)}</i>` : ''}${hasOptions && o.choice ? `<br><small class="hint">${esc(o.choice_label)} : <b>${esc(o.choice)}</b></small>` : ''}<td class="num">${euros(o.total_cents)}${refund ? `<br>${refund}` : ''}` +
       `<td class="st ${esc(o.status)}">${status}</tr>`;
   }).join('');
   return layout('Commandes', `<h1>Commandes</h1>${msg ? `<p class="note">${esc(msg)}</p>` : ''}
 ${kpis(k)}
 <div class="actions"><a class="btn" href="/admin/commandes.csv?c=${cid}">Télécharger (CSV)</a></div>
 ${tabs(cid, 'clients')}
+${hasOptions && byChoice.length ? `<h2 class="spaced">${esc(byChoice[0].choice_label)} (commandes payées)</h2><table class="choicetab"><tr><th>Option<th class="num">Commandes<th class="num">Montant</tr>${
+    byChoice.map((c) => `<tr><td>${esc(c.choice)}<td class="num">${c.orders}<td class="num">${euros(c.cents)}</tr>`).join('')}</table>` : ''}
 <div class="ordwrap"><div class="bulkbar" hidden><span class="bulkcount" role="status"></span>
 <label>Changer l’état : <select id="bulkstep" class="bulksel">${STEP_OPTIONS.filter(([v]) => v !== 'refunded').map(([v, t]) => `<option value="${v || 'paid'}">${t}</option>`).join('')}</select></label>
 <button type="button" id="bulkapply" class="primary">Appliquer</button><button type="button" id="bulkclear" class="flat">Tout désélectionner</button><span class="bulkmsg" role="status"></span></div>
