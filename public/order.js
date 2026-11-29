@@ -76,13 +76,15 @@
     try {
       const q = {}; for (const i of inputs) if (clamp(i.value)) q[i.name] = clamp(i.value);
       const c = {}; for (const n of contact) c[n] = form.elements[n].value;
-      localStorage.setItem(KEY, JSON.stringify({ q, c }));
+      const pick = form.querySelector('input[name="choice"]:checked');
+      localStorage.setItem(KEY, JSON.stringify({ q, c, choice: pick ? pick.value : '' }));
     } catch (e) { /* storage unavailable */ }
   }
   function restore() {
     if (form.dataset.serverValues) return; // the server re-rendered the form after an error: keep its values
     try {
-      const { q = {}, c = {} } = JSON.parse(localStorage.getItem(KEY) || '{}');
+      const { q = {}, c = {}, choice = '' } = JSON.parse(localStorage.getItem(KEY) || '{}');
+      if (choice) for (const r of form.querySelectorAll('input[name="choice"]')) if (r.value === choice) r.checked = true;
       for (const i of inputs) if (q[i.name]) i.value = clamp(q[i.name]);
       for (const n of contact) if (c[n] && !form.elements[n].value) form.elements[n].value = c[n];
     } catch (e) { /* ignore corrupt storage */ }

@@ -39,11 +39,15 @@ const litres = (ml) => String(ml / 1000).replace('.', ',');
 const totalsCsv = (campaignId) => csv([['Produit', 'Option', 'Nom du prix', 'Poids (g)', 'Quantité', 'Poids total (g)', 'Volume (L)', 'Volume total (L)'],
   ...salesByProduct(campaignId).map((r) => [r.product, r.variant, r.size_name, r.grams ?? (r.ml == null ? r.size : ''), r.paid_qty, r.paid_grams, r.ml == null ? '' : litres(r.ml), r.ml == null ? '' : litres(r.paid_ml)])]);
 
+// Paid orders per answer to the campaign's checkout question (e.g. per association): [{ choice_label, choice, orders, cents }]
+const salesByChoice = (campaignId) => db.prepare(`SELECT choice_label, choice, COUNT(*) AS orders, SUM(total_cents) AS cents FROM orders
+  WHERE status = 'paid' AND campaign_id = ? AND choice <> '' GROUP BY choice_label, choice ORDER BY orders DESC, choice`).all(campaignId);
+
 const STEP_FR = { prepared: 'Préparée', contacted: 'Contactée', collected: 'Retirée' };
 const ordersCsv = (campaignId) => {
   const rows = db.prepare(`SELECT o.*, oi.product, oi.variant, oi.size, oi.size_name, oi.qty, oi.unit_cents, oi.grams, oi.ml FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.campaign_id = ? ORDER BY o.id, oi.id`).all(campaignId);
-  return csv([['Commande', 'Date', 'Statut', 'Prénom', 'Nom', 'Email', 'Commentaire', 'Produit', 'Option', 'Nom du prix', 'Poids (g)', 'Quantité', 'Poids total (g)', 'Prix unitaire (€)', 'Ligne (€)', 'Étape', 'Volume (L)', 'Volume total (L)'],
-    ...rows.map((r) => [r.number ?? '', r.created_at, r.status, r.first_name, r.last_name, r.email, r.comment, r.product, r.variant, r.size_name, r.grams ?? (r.ml == null ? r.size : ''), r.qty, r.grams == null ? '' : r.grams * r.qty, eur(r.unit_cents), eur(r.unit_cents * r.qty), STEP_FR[r.step] || '', r.ml == null ? '' : litres(r.ml), r.ml == null ? '' : litres(r.ml * r.qty)])]);
+  return csv([['Commande', 'Date', 'Statut', 'Prénom', 'Nom', 'Email', 'Commentaire', 'Produit', 'Option', 'Nom du prix', 'Poids (g)', 'Quantité', 'Poids total (g)', 'Prix unitaire (€)', 'Ligne (€)', 'Étape', 'Volume (L)', 'Volume total (L)', 'Option choisie'],
+    ...rows.map((r) => [r.number ?? '', r.created_at, r.status, r.first_name, r.last_name, r.email, r.comment, r.product, r.variant, r.size_name, r.grams ?? (r.ml == null ? r.size : ''), r.qty, r.grams == null ? '' : r.grams * r.qty, eur(r.unit_cents), eur(r.unit_cents * r.qty), STEP_FR[r.step] || '', r.ml == null ? '' : litres(r.ml), r.ml == null ? '' : litres(r.ml * r.qty), r.choice ? `${r.choice_label} : ${r.choice}` : ''])]);
 };
 
-module.exports = { salesByProduct, salesTotals, paymentsPerDay, ordersOf, itemsByOrder, totalsCsv, ordersCsv };
+module.exports = { salesByChoice, salesByProduct, salesTotals, paymentsPerDay, ordersOf, itemsByOrder, totalsCsv, ordersCsv };

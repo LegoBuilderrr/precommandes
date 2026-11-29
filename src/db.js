@@ -77,6 +77,12 @@ const addColumn = (table, column, ddl) => { if (!db.prepare(`PRAGMA table_info($
 addColumn('campaigns', 'lead_days', 'INTEGER NOT NULL DEFAULT 0');
 // volumes (litres / centilitres) are kept in millilitres, next to the weights in grams
 addColumn('sizes', 'ml', 'INTEGER');
+// checkout options: the question and the list of choices ([{title, description}] as JSON) a campaign asks before paying, and the
+// customer's answer kept on the order (the question and the chosen title, as they were at order time)
+addColumn('campaigns', 'options_title', "TEXT NOT NULL DEFAULT ''");
+addColumn('campaigns', 'options_json', "TEXT NOT NULL DEFAULT '[]'");
+addColumn('orders', 'choice_label', "TEXT NOT NULL DEFAULT ''");
+addColumn('orders', 'choice', "TEXT NOT NULL DEFAULT ''");
 // prices: purchase price HT per size, margin and VAT per campaign (VAT may be overridden per product), see pricing.js
 addColumn('campaigns', 'margin_bp', 'INTEGER NOT NULL DEFAULT 0');     // markup on the purchase price, in basis points (20 % = 2000)
 addColumn('campaigns', 'vat_bp', 'INTEGER NOT NULL DEFAULT 550');      // default VAT rate, in basis points (5,5 % = 550)

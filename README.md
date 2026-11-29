@@ -53,6 +53,10 @@ tout seul, sans redémarrage ; un compte retiré perd sa session aussitôt). Le 
   que le délai, elle reste visible mais fermée. Un **seuil minimum** (poids ou montant) ajoute sur la boutique une mention "sous réserve d'atteindre notre
   seuil de … " tant que les commandes payées pour cette livraison ne l'atteignent pas.
 - Un prix peut avoir un **nom** (ex. "x2") affiché sur la boutique à la place du poids ; le poids sert toujours aux totaux.
+- **Options lors du paiement** : dans le formulaire d'une campagne, une question (ex. « Association à soutenir ») et une liste d'options, chacune avec un
+  titre et une description. Si la liste n'est pas vide, le client doit en choisir une, en bas de la page de la boutique (dans « Vos coordonnées et
+  paiement »). Le choix est gardé sur la commande, envoyé à HelloAsso (nom et métadonnées du paiement), affiché dans l'onglet Clients, ajouté à
+  l'export des commandes (« Option choisie ») et totalisé par option dans l'onglet Produits.
 - **Prix de vente** : sur la page Produits, on saisit le **prix d'achat HT** de chaque prix ; le **prix TTC** (celui du client et de HelloAsso)
   est calculé : HT × (1 + marge) × (1 + TVA), arrondi au centime. La **marge** (majoration en % sur le prix d'achat) et la **TVA par défaut**
   (0 / 5,5 / 10 / 20 %) se règlent dans la barre « Prix de vente » en haut de la page, pour toute la campagne ; un produit peut avoir sa propre TVA

@@ -1,6 +1,7 @@
 // Customer-facing pages: campaigns list, a campaign's shop, and the confirmation page after paying.
 const { fmtWeight, fmtVolume } = require('../weight');
 const { esc, euros, label, layout, frDate, days, thresholdText } = require('./common');
+const { optionsOf, optionsQuestion } = require('../campaigns');
 
 // a named price shows its quantity next to it: "x2 (320gr)"
 const sizeText = (name, qty) => (name ? `${name} (${qty})` : qty);
@@ -58,6 +59,13 @@ const deliveryNote = (c, st) => {
   return next + `<div class="warn banner"><b>Les commandes sont fermées pour le moment.</b><br>${why}</div>`;
 };
 
+// The options a campaign asks before paying (e.g. the association to support): one radio per option, title + description
+function choiceFieldset(campaign, values) {
+  const options = optionsOf(campaign); if (!options.length) return '';
+  return `<fieldset class="choices"><legend>${esc(optionsQuestion(campaign))} *</legend>${options.map((o, i) =>
+    `<label class="choice"><input type="radio" name="choice" value="${esc(o.title)}"${values.choice === o.title ? ' checked' : ''}${i === 0 ? ' required' : ''}><span class="ctitle">${esc(o.title)}</span>${o.description ? `<small class="cdesc">${esc(o.description)}</small>` : ''}</label>`).join('')}</fieldset>\n`;
+}
+
 function orderForm(campaign, tree, values = {}, error = '', state = { open: true }) {
   const field = (name, lbl, type = 'text', extra = '') =>
     `<label>${lbl}<input type="${type}" name="${name}" required value="${esc(values[name])}" ${extra}></label>`;
@@ -71,7 +79,7 @@ ${open ? `<section class="card checkout" id="checkout"><div class="cohead"><h2>V
 <div class="two">${field('first_name', 'Prénom *', 'text', 'autocomplete="given-name" minlength="2" maxlength="60"')}${field('last_name', 'Nom *', 'text', 'autocomplete="family-name" minlength="2" maxlength="60"')}</div>
 ${field('email', 'Adresse mail *', 'email', 'autocomplete="email"')}
 <label>Commentaires (optionnel)<textarea name="comment" rows="3">${esc(values.comment)}</textarea></label>
-<h3>Récapitulatif</h3><ul id="recap" class="lines recap"></ul>
+${choiceFieldset(campaign, values)}<h3>Récapitulatif</h3><ul id="recap" class="lines recap"></ul>
 <button class="primary big" id="pay" disabled>Choisissez au moins un produit</button>
 ${state.next ? `<p class="paydelivery">🚚 Livraison prévue le <b>${esc(frDate(state.next))}</b></p>` : ''}
 <p class="secure">🔒 Paiement sécurisé</p></div></section>
@@ -111,7 +119,7 @@ function returnPage(o, status, items, pay, slug = '') {
 <div class="scroll"><table class="recapt"><tr><th>Produit<th>Poids<th class="num">Prix unitaire<th class="num">Qté<th class="num">Total</tr>${lines}
 <tr class="tot"><td colspan="3"><b>Total</b><td class="num"><b>${units}</b><td class="num"><b>${euros(o.total_cents)}</b></tr></table></div>${grams ? `<p class="hint">Poids total : <b>${fmtWeight(grams)}</b>${items.some((i) => i.grams == null && i.ml == null) ? ' (hors articles sans poids)' : ''}</p>` : ''}${ml ? `<p class="hint">Volume total : <b>${fmtVolume(ml)}</b></p>` : ''}</section>
 <div class="cols"><section class="card"><h2>Vos informations</h2>${dl([
-    ['Nom', esc(`${o.first_name} ${o.last_name}`)], ['Adresse mail', esc(o.email)], ['Commentaire', esc(o.comment)]])}</section>
+    ['Nom', esc(`${o.first_name} ${o.last_name}`)], ['Adresse mail', esc(o.email)], ['Commentaire', esc(o.comment)], [esc(o.choice_label || ''), esc(o.choice || '')]])}</section>
 <section class="card"><h2>Paiement</h2>${dl([
     ['Campagne', esc(o.campaign)], ['Statut', `<b class="st ${esc(status)}">${statusText}</b>`], ['Montant', euros(o.total_cents)], ['Moyen de paiement', esc(means)],
     ['Date du paiement', esc(pay && pay.date ? paris(pay.date) : '')], ['Commande créée le', esc(paris(`${o.created_at.replace(' ', 'T')}Z`))],

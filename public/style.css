@@ -316,3 +316,12 @@ body.admin main>.who{display:block;text-align:right;margin:0 0 .6em}
 .pvat{display:inline-flex;align-items:center;gap:.5em;margin-top:.6em}.pvat select{font:inherit;font-size:.9rem;padding:.25em .4em}
 .pricebar{display:flex;flex-wrap:wrap;align-items:center;gap:.5em 1.4em;margin:0 0 1.2em;padding:.7em 1em;background:#e8f1f4;border-radius:4px}
 .pricebar b{font-weight:600}.pricebar label{display:inline-flex;align-items:center;gap:.4em;margin:0}.pricebar input{width:4.5em;text-align:right}.pricebar select{font:inherit;font-size:.9rem;padding:.25em .4em}
+/* checkout options: the choice on the shop page, the list in the campaign form, the totals per option */
+.choices{border:0;margin:1.2em 0 .4em;padding:0}.choices legend{font-weight:600;padding:0;margin-bottom:.5em}
+.choice{color:var(--ink);font-size:1rem;display:grid;grid-template-columns:auto 1fr;column-gap:.7em;align-items:start;padding:.6em .8em;margin:0 0 .5em;border:1px solid #d6e3e8;border-radius:4px;cursor:pointer;line-height:1.35}
+.choice:hover{background:#f4fbfe}.choice:has(input:checked){border-color:var(--brand);background:#e8f6fb}
+.choice input{margin:.25em 0 0;width:auto}.choice .ctitle{font-weight:600}.choice .cdesc{grid-column:2;color:var(--mut);font-size:.85rem}
+.cform fieldset.optfs{border:1px solid #d6e3e8;border-radius:4px;padding:.6em 1em .9em;margin:0 0 1em}.optfs legend{font-size:.85rem;color:var(--mut);padding:0 .4em}
+.optrow{display:flex;align-items:flex-start;gap:.5em;margin:0 0 .6em}.optrow .optfields{flex:1}.optrow input,.optrow textarea{width:100%;box-sizing:border-box;margin:0 0 .3em}.optrow textarea{resize:vertical}
+.optfs .hint{display:block;margin-top:.5em}
+.choicetab{margin-bottom:1em}

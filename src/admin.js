@@ -105,7 +105,7 @@ async function admin(req, res, url) {
       const totals = reports.salesTotals(cid);
       return send(res, 200, url.searchParams.get('mode') === 'clients'
         ? v.ordersPage(reports.ordersOf(cid), reports.itemsByOrder(), msg, ctx(), totals)
-        : v.dashboard(totals, reports.salesByProduct(cid), reports.paymentsPerDay(cid), msg, ctx()));
+        : v.dashboard(totals, reports.salesByProduct(cid), reports.paymentsPerDay(cid), msg, ctx(), reports.salesByChoice(cid)));
     }
     if (p === '/admin/produits') return send(res, 200, v.productsPage(catalog.loadTree({ campaignId: cid }), ctx()));
     if (p === '/admin/totaux.csv') return send(res, 200, reports.totalsCsv(cid), CSV_TYPE, download('totaux-par-produit.csv'));
@@ -124,6 +124,7 @@ async function admin(req, res, url) {
       const r = campaigns.update(f.get('id'), {
         name: f.get('name'), header_html: f.get('header_html'), dates: f.getAll('delivery_date'), lead_days: f.get('lead_days'),
         min_value: f.get('min_value'), min_unit: f.get('min_unit'),
+        ...(f.has('option_title') ? { options_title: f.get('options_title'), options: f.getAll('option_title').map((t, i) => ({ title: t, description: f.getAll('option_description')[i] || '' })) } : {}),
       });
       return redirect(res, msgUrl('/admin', r.error || 'Campagne enregistrée.'));
     }

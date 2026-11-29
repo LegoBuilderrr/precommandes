@@ -54,14 +54,18 @@ async function submitOrder(req, res) {
     lines.push({ p: hit.p, variant, s: hit.s, qty: Number(qtyText) });
   }
   if (!lines.length) return fail('Choisissez au moins un produit.');
+  // checkout options: when the campaign has some, the customer must have picked one of them
+  const options = campaigns.optionsOf(campaign), question = campaigns.optionsQuestion(campaign);
+  const picked = options.find((o) => o.title === (values.choice || ''));
+  if (options.length && !picked) return fail(`Merci de choisir une option : ${question}.`);
   const total = lines.reduce((sum, l) => sum + l.s.price_cents * l.qty, 0);
 
   db.exec('BEGIN');
   let orderId;
   try {
     // the member number column is kept but not asked for now
-    orderId = Number(db.prepare(`INSERT INTO orders (campaign_id, campaign, first_name, last_name, member_no, email, comment, total_cents, delivery_date) VALUES (?,?,?,?,'',?,?,?,?)`)
-      .run(campaign.id, campaign.name, customer.first, customer.last, customer.email, customer.comment, total, state.next).lastInsertRowid);
+    orderId = Number(db.prepare(`INSERT INTO orders (campaign_id, campaign, first_name, last_name, member_no, email, comment, total_cents, delivery_date, choice_label, choice) VALUES (?,?,?,?,'',?,?,?,?,?,?)`)
+      .run(campaign.id, campaign.name, customer.first, customer.last, customer.email, customer.comment, total, state.next, picked ? question : '', picked ? picked.title : '').lastInsertRowid);
     const ins = db.prepare('INSERT INTO order_items (order_id, product_id, variant_id, size_id, product, variant, size, size_name, unit_cents, qty, grams, ml) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
     for (const l of lines) ins.run(orderId, l.p.id, l.variant ? l.variant.id : null, l.s.id, l.p.name, l.variant ? l.variant.name : '', l.s.label, l.s.name || '', l.s.price_cents, l.qty, l.s.grams, l.s.ml ?? null);
     db.exec('COMMIT');
@@ -71,7 +75,7 @@ async function submitOrder(req, res) {
     const intent = await ha.createCheckout({
       orderId, campaignName: campaign.name, firstName: customer.first, lastName: customer.last, email: customer.email, comment: customer.comment,
       items: lines.map((l) => ({ product: l.p.name, variant: l.variant ? l.variant.name : '', size: l.s.name || l.s.label, qty: l.qty })),
-      totalCents: total, baseUrl: BASE_URL,
+      choice: picked ? { label: question, title: picked.title } : null, totalCents: total, baseUrl: BASE_URL,
     });
     db.prepare('UPDATE orders SET intent_id = ?, redirect_url = ? WHERE id = ?').run(intent.id, intent.redirectUrl, orderId);
     redirect(res, intent.redirectUrl);

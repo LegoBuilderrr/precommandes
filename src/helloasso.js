@@ -48,18 +48,19 @@ const clip = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
 
 // items: [{ product, variant, size, qty }]. HelloAsso shows itemName in its dashboard and on the receipt;
 // metadata is stored with the checkout and comes back through the API and webhooks.
-async function createCheckout({ orderId, campaignName, firstName, lastName, email, comment, items, totalCents, baseUrl }) {
+async function createCheckout({ orderId, campaignName, firstName, lastName, email, comment, items, choice, totalCents, baseUrl }) {
+  const tail = choice ? ` [${choice.label} : ${choice.title}]` : '';   // e.g. the association picked by the customer, always kept in the name
   const summary = items.map((i) => `${i.qty}× ${[i.product, i.variant, i.size].filter(Boolean).join(' ')}`).join(', ');
   const r = await call('POST', `/v5/organizations/${ORG}/checkout-intents`, {
     totalAmount: totalCents,
     initialAmount: totalCents,
-    itemName: clip(`Précommande (${campaignName}) : ${summary}`, 250),
+    itemName: clip(`Précommande (${campaignName}) : ${summary}`, 250 - tail.length) + tail,
     backUrl: `${baseUrl}/`,
     errorUrl: `${baseUrl}/retour?o=${orderId}`,
     returnUrl: `${baseUrl}/retour?o=${orderId}`,
     containsDonation: false,
     payer: { firstName, lastName, email },
-    metadata: { orderId, campaign: campaignName, comment: clip(comment || '', 500), items: clip(summary, 1000) },
+    metadata: { orderId, campaign: campaignName, comment: clip(comment || '', 500), items: clip(summary, 1000), ...(choice ? { choice: choice.title, choiceLabel: choice.label } : {}) },
   });
   if (r.status !== 200) {
     const e = new Error(`HelloAsso ${r.status}: ${r.text.slice(0, 300)}`);

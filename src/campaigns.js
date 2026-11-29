@@ -47,6 +47,25 @@ const list = () => db.prepare(`SELECT c.*,
   (SELECT COUNT(*) FROM orders o WHERE o.campaign_id = c.id) AS orders,
   (SELECT COUNT(*) FROM orders o WHERE o.campaign_id = c.id AND o.status = 'paid') AS paid_orders
   FROM campaigns c ORDER BY c.id`).all().map((c) => ({ ...c, state: shopState(c) }));
+// The campaign's checkout options: [{ title, description }] (what the customer picks one of before paying), and their question
+const optionsOf = (c) => { try { const a = JSON.parse(c.options_json || '[]'); return Array.isArray(a) ? a.filter((o) => o && o.title) : []; } catch { return []; } };
+const DEFAULT_QUESTION = 'Votre choix';
+const optionsQuestion = (c) => c.options_title || DEFAULT_QUESTION;
+// rows typed in the admin form: empty rows are dropped; a title is needed, and must be unique, for every other row
+function checkOptions(rows) {
+  const out = [], seen = new Set();
+  for (const r of rows || []) {
+    const title = String(r.title ?? '').trim(), description = String(r.description ?? '').trim();
+    if (!title && !description) continue;
+    if (!title) return { error: 'Chaque option du paiement doit avoir un titre.' };
+    if (title.length > 80) return { error: `Option « ${title.slice(0, 20)}… » : titre trop long (80 caractères maximum).` };
+    if (description.length > 300) return { error: `Option « ${title} » : description trop longue (300 caractères maximum).` };
+    if (seen.has(title.toLowerCase())) return { error: `L’option « ${title} » existe deux fois.` };
+    seen.add(title.toLowerCase()); out.push({ title, description });
+  }
+  if (out.length > 100) return { error: 'Trop d’options (100 maximum).' };
+  return { options: out };
+}
 const byId = (id) => db.prepare('SELECT * FROM campaigns WHERE id = ?').get(Number(id) || 0);
 const bySlug = (slug) => db.prepare('SELECT * FROM campaigns WHERE slug = ?').get(String(slug));
 
@@ -77,8 +96,8 @@ function create(input) {
   db.exec('BEGIN');
   try {
     // a duplicate keeps the description, order lead time and minimum of the original, but no delivery dates
-    const id = Number(db.prepare('INSERT INTO campaigns (name, slug, header_html, lead_days, min_kind, min_value, margin_bp, vat_bp) VALUES (?,?,?,?,?,?,?,?)')
-      .run(c.name, uniqueSlug(slugify(c.name)), copyFrom ? copyFrom.header_html : '', copyFrom ? copyFrom.lead_days : 0, copyFrom ? copyFrom.min_kind : '', copyFrom ? copyFrom.min_value : 0, copyFrom ? copyFrom.margin_bp : 0, copyFrom ? copyFrom.vat_bp : 550).lastInsertRowid);
+    const id = Number(db.prepare('INSERT INTO campaigns (name, slug, header_html, lead_days, min_kind, min_value, margin_bp, vat_bp, options_title, options_json) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .run(c.name, uniqueSlug(slugify(c.name)), copyFrom ? copyFrom.header_html : '', copyFrom ? copyFrom.lead_days : 0, copyFrom ? copyFrom.min_kind : '', copyFrom ? copyFrom.min_value : 0, copyFrom ? copyFrom.margin_bp : 0, copyFrom ? copyFrom.vat_bp : 550, copyFrom ? copyFrom.options_title : '', copyFrom ? copyFrom.options_json : '[]').lastInsertRowid);
     if (copyFrom) copyCatalog(copyFrom.id, id);
     db.exec('COMMIT');
     return { id };
@@ -114,9 +133,19 @@ function update(id, input) {
     else if (minValue > 0 && minValue <= 1e9) minKind = unit;
     else return { error: 'Le seuil minimum doit être un nombre positif (ex. 50 kg, 20 L ou 500 €), ou 0 pour aucun seuil.' };
   }
+  // options asked at checkout (a list of { title, description } and the question above it); no field at all = unchanged
+  let optionsTitle = cur.options_title, optionsJson = cur.options_json;
+  if (input.options != null) {
+    const o = checkOptions(input.options); if (o.error) return o;
+    optionsJson = JSON.stringify(o.options);
+  }
+  if (input.options_title != null) {
+    optionsTitle = String(input.options_title).trim();
+    if (optionsTitle.length > 80) return { error: 'Question des options : 80 caractères maximum.' };
+  }
   db.exec('BEGIN');
   try {
-    db.prepare('UPDATE campaigns SET name = ?, slug = ?, header_html = ?, lead_days = ?, min_kind = ?, min_value = ? WHERE id = ?').run(c.name, slug, header, lead, minKind, minValue, cur.id);
+    db.prepare('UPDATE campaigns SET name = ?, slug = ?, header_html = ?, lead_days = ?, min_kind = ?, min_value = ?, options_title = ?, options_json = ? WHERE id = ?').run(c.name, slug, header, lead, minKind, minValue, optionsTitle, optionsJson, cur.id);
     if (input.dates) {                                   // no dates field at all = leave the dates as they are
       db.prepare('DELETE FROM deliveries WHERE campaign_id = ?').run(cur.id);
       for (const d of dates) db.prepare('INSERT INTO deliveries (campaign_id, date) VALUES (?, ?)').run(cur.id, d);
@@ -136,4 +165,4 @@ function remove(id) {
   return { ok: true, name: cur.name };
 }
 
-module.exports = { list, byId, bySlug, create, update, remove, shopState };
+module.exports = { list, byId, bySlug, create, update, remove, shopState, optionsOf, optionsQuestion };

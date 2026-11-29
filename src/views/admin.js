@@ -1,5 +1,6 @@
 // Admin screens: campaigns, orders (Produits / Clients tabs), product editor shell, login.
 const { fmtWeight, fmtVolume } = require('../weight');
+const { optionsOf } = require('../campaigns');
 const { esc, euros, label, json, layout, frDay, thresholdText } = require('./common');
 
 // admin weights are always grams ("84 910 g"), except the total to prepare which is in kg
@@ -37,7 +38,7 @@ const tabs = (cid, mode) => `<div class="tabs"><a class="tab${mode === 'produits
 const kpis = (k) => `<div class="kpis"><div class="kpi"><b>${euros(k.paid_cents)}</b>encaissé (${k.paid_orders} commandes)</div>
 <div class="kpi"><b>${fmtKg(k.paid_grams)}</b>total${k.paid_noweight ? `<small class="hint">${k.paid_noweight} article(s) sans poids non comptés</small>` : ''}</div>${k.paid_ml ? `<div class="kpi"><b>${fmtVolume(k.paid_ml)}</b>volume total</div>` : ''}${k.refunded_orders ? `<div class="kpi"><b>${euros(k.refunded_cents)}</b>remboursé (${k.refunded_orders} commandes)</div>` : ''}</div>`;
 
-function dashboard(k, rows, perDay, msg, ctx) {
+function dashboard(k, rows, perDay, msg, ctx, byChoice = []) {
   const byProduct = new Map();
   for (const r of rows) {
     const g = byProduct.get(r.product) || { name: r.product, lines: [] };
@@ -55,6 +56,8 @@ ${kpis(k)}
 <div class="actions"><a class="btn" href="/admin/totaux.csv?c=${cid}">Télécharger (CSV)</a></div>
 ${tabs(cid, 'produits')}
 <table class="sales"><tr><th>Produit<th class="num">Vendus<th class="num">${measureTitle}</tr>${table || '<tr><td colspan="3">Aucune vente pour le moment.</tr>'}</table>
+${byChoice.length ? `<h2 class="spaced">${esc(byChoice[0].choice_label)} (commandes payées)</h2><table class="choicetab"><tr><th>Option<th class="num">Commandes<th class="num">Montant</tr>${
+    byChoice.map((c) => `<tr><td>${esc(c.choice)}<td class="num">${c.orders}<td class="num">${euros(c.cents)}</tr>`).join('')}</table>` : ''}
 <h2 class="spaced">Par jour (paiements reçus)</h2><table class="days"><tr><th>Jour<th class="num">Commandes<th class="num">Montant</tr>${
     perDay.map((d) => `<tr><td>${esc(d.day)}<td class="num">${d.n}<td class="num">${euros(d.cents)}</tr>`).join('') || '<tr><td colspan="3">—</tr>'}</table>`,
   { admin: true, bar: campaignBar(ctx, '/admin/commandes', 'produits') });
@@ -83,7 +86,7 @@ function ordersPage(orders, itemsByOrder, msg, ctx, k) {
     // only a paid order can be ticked (bulk step change); the data-* attributes feed the column sorting
     const pick = o.status === 'paid' ? `<input type="checkbox" class="rowsel" data-id="${o.id}" aria-label="Sélectionner la commande n°${o.number}">` : '';
     return `<tr${UNPAID.includes(o.status) ? ' class="unpaid"' : ''} data-id="${o.id}" data-num="${o.number ?? ''}" data-date="${esc(o.created_at)}" data-name="${esc(`${o.last_name} ${o.first_name}`.toLowerCase())}"><td class="sel">${pick}<td>${o.number ?? '—'}${o.demo ? '<br><small class="pill demo">démo</small>' : ''}<td>${esc(o.created_at)}<td>${esc(o.first_name)} ${esc(o.last_name)}<br>${esc(o.email)}` +
-      `<td>${(itemsByOrder.get(o.id) || []).map(lineText).join('<br>')}${orderWeight(itemsByOrder.get(o.id))}${o.comment ? `<br><i>${esc(o.comment)}</i>` : ''}<td class="num">${euros(o.total_cents)}${refund ? `<br>${refund}` : ''}` +
+      `<td>${(itemsByOrder.get(o.id) || []).map(lineText).join('<br>')}${orderWeight(itemsByOrder.get(o.id))}${o.comment ? `<br><i>${esc(o.comment)}</i>` : ''}${o.choice ? `<br><small class="hint">${esc(o.choice_label)} : <b>${esc(o.choice)}</b></small>` : ''}<td class="num">${euros(o.total_cents)}${refund ? `<br>${refund}` : ''}` +
       `<td class="st ${esc(o.status)}">${status}</tr>`;
   }).join('');
   return layout('Commandes', `<h1>Commandes</h1>${msg ? `<p class="note">${esc(msg)}</p>` : ''}
@@ -125,6 +128,11 @@ ${thresholdHint(c.state)}
 <label>Délai maximum de commande (jours avant la livraison)<input type="number" name="lead_days" min="0" max="365" step="1" value="${Number(c.lead_days) || 0}" required></label>
 <label>Seuil minimum (0 = aucun seuil)<span class="minrow"><input type="number" name="min_value" min="0" step="any" required value="${c.min_kind === 'money' ? c.min_value / 100 : c.min_kind === 'weight' || c.min_kind === 'volume' ? c.min_value / 1000 : 0}">
 <select name="min_unit" aria-label="Unité du seuil"><option value="kg"${c.min_kind !== 'money' && c.min_kind !== 'volume' ? ' selected' : ''}>kg</option><option value="L"${c.min_kind === 'volume' ? ' selected' : ''}>L</option><option value="eur"${c.min_kind === 'money' ? ' selected' : ''}>€</option></select></span></label>
+<fieldset class="optfs"><legend>Options lors du paiement</legend>
+<label>Question posée au client<input type="text" name="options_title" maxlength="80" value="${esc(c.options_title)}" placeholder="ex. Association à soutenir"></label>
+<div class="optlist">${[...optionsOf(c), { title: '', description: '' }].map((o) => `<div class="optrow"><div class="optfields"><input type="text" name="option_title" maxlength="80" value="${esc(o.title)}" placeholder="Titre de l’option" aria-label="Titre de l’option"><textarea name="option_description" rows="2" maxlength="300" placeholder="Texte de l’option (facultatif)" aria-label="Description de l’option">${esc(o.description)}</textarea></div><button type="button" class="ibtn rmopt" title="Retirer cette option" aria-label="Retirer cette option">✕</button></div>`).join('')}</div>
+<button type="button" class="flat addopt">+ Ajouter une option</button>
+<small class="hint">Si au moins une option est renseignée, le client en choisit une, en bas de la page de la boutique, avant de payer.</small></fieldset>
 <label>En-tête HTML (optionnel)<textarea name="header_html" rows="6" class="code" maxlength="20000" placeholder="&lt;div&gt;Bienvenue ! …&lt;/div&gt;">${esc(c.header_html)}</textarea></label>
 <div class="imgup"><button type="button" class="flat upimg">🖼 Téléverser une image</button><input type="file" class="upfile" accept="image/jpeg,image/png,image/webp,image/gif" hidden><small class="hint">Le lien de l’image s’affiche : collez-le dans l’en-tête avec &lt;img src="…"&gt;.</small></div>
 <div class="actions"><button>Enregistrer</button></div></form>

@@ -32,6 +32,21 @@
     }
   });
 
+  // Options asked at checkout: "+ Ajouter une option" appends an empty row, ✕ removes a row (the last one is only emptied).
+  document.addEventListener('click', (e) => {
+    const add = e.target.closest('.addopt');
+    if (add) {
+      const list = add.closest('.optfs').querySelector('.optlist');
+      const row = list.lastElementChild.cloneNode(true); for (const f of row.querySelectorAll('input, textarea')) f.value = '';
+      list.append(row); row.querySelector('input').focus(); return;
+    }
+    const rm = e.target.closest('.rmopt');
+    if (rm) {
+      const row = rm.closest('.optrow'), list = row.parentElement;
+      if (list.children.length > 1) row.remove(); else for (const f of row.querySelectorAll('input, textarea')) f.value = '';
+    }
+  });
+
   // Picture for the campaign description: sent to the server, then a popup gives its link to copy and paste in the HTML header.
   function linkPopup(url, opener) {
     const h = (tag, props = {}, ...kids) => { const el = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'class') el.className = v; else el.setAttribute(k, v); } el.append(...kids); return el; };
