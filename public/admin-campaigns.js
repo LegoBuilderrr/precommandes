@@ -32,6 +32,12 @@
     }
   });
 
+  // "+ Ajouter des options lors du paiement" turns into the options menu.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.showopts'); if (!b) return;
+    const fs = b.parentElement.querySelector('.optfs'); fs.hidden = false; b.remove(); fs.querySelector('input').focus();
+  });
+
   // Options asked at checkout: "+ Ajouter une option" appends an empty row, ✕ removes a row (the last one is only emptied).
   document.addEventListener('click', (e) => {
     const add = e.target.closest('.addopt');

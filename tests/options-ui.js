@@ -21,8 +21,10 @@ const cellsOf = (t) => t.replace(/^﻿/, '').trim().split(/\r?\n/).map((l) => l.
   const prod = { name: 'Earl grey', active: true, description: '', image_url: '', info_url: '', variants: [], sizes: [{ unit: 'g', amount: '50', cost: '6,63', active: true }] };
   r = await post(`/admin/api/catalogue?c=${cid}`, JSON.stringify([prod]), 'application/json'); const sizeId = (await r.json()).tree[0].sizes[0].id;
 
-  // ---- no options: nothing on the shop page, orders work as before
+  // ---- no options: nothing on the shop page, orders work as before; the form only offers a button to add some
   let html = await shop(); assert(!html.includes('class="choices"'), 'no options: no choice on the shop page');
+  const cardOf = async () => (await (await fetch(B + '/admin')).text()).split('<section class="card camp">').find((x) => x.includes('Thé solidaire') && !x.includes('bis'));
+  let card0 = await cardOf(); assert(card0.includes('showopts') && card0.includes('+ Ajouter des options lors du paiement') && /<fieldset class="optfs" hidden>/.test(card0), 'no options yet: a button to add some, the menu itself is hidden');
 
   // ---- saving options from the campaign form
   r = await save([['options_title', 'Association à soutenir'], ['option_title', 'Isar’AMAP'], ['option_description', 'Soutenir une AMAP locale <b>bio</b>'], ['option_title', 'Projet Togo'], ['option_description', ''], ['option_title', ''], ['option_description', '']]);
@@ -36,6 +38,7 @@ const cellsOf = (t) => t.replace(/^﻿/, '').trim().split(/\r?\n/).map((l) => l.
   r = await post('/admin/campagnes/enregistrer', form({ id: String(cid), name: 'Thé solidaire', delivery_date: day })); assert(camp().j === before && camp().t === 'Association à soutenir', 'saving without the option fields leaves the options as they are');
 
   // ---- the campaign form
+  card0 = await cardOf(); assert(!card0.includes('showopts') && !/<fieldset class="optfs" hidden>/.test(card0) && !/placeholder="ex\. Association/.test(card0) && !/le client en choisit une/.test(card0), 'with options: the menu is shown directly, no placeholder example, no explanatory sentence');
   html = await (await fetch(B + '/admin')).text();
   assert(html.includes('Options lors du paiement') && html.includes('name="options_title"') && html.includes('value="Association à soutenir"') && (html.match(/name="option_title"/g) || []).length >= 3 && html.includes('+ Ajouter une option'), 'campaign form: question, one row per option plus an empty one, add button');
 
@@ -79,6 +82,13 @@ const cellsOf = (t) => t.replace(/^﻿/, '').trim().split(/\r?\n/).map((l) => l.
   html = await (await fetch(B + `/admin/commandes?c=${cid}&mode=clients`)).text(); const csvNo = cellsOf(await (await fetch(B + `/admin/commandes.csv?c=${cid}`)).text());
   assert(!html.includes('Projet Togo') && !/commandes payées\)/.test(html) && !csvNo[0].includes('Option choisie') && csvNo.every((l) => !l.join(';').includes('Projet Togo')), 'a campaign without options: no option in the Clients tab, no table, no CSV column');
   await save([['options_title', 'Association à soutenir'], ['option_title', 'Isar’AMAP'], ['option_description', 'x']]);
+
+  // ---- the button that reveals the menu (campaign without options)
+  await post('/admin/campagnes/creer', form({ name: 'Sans options' }));
+  const domB = new JSDOM(await (await fetch(B + '/admin')).text(), { url: B + '/admin', runScripts: 'outside-only', pretendToBeVisual: true }); domB.window.eval(read('admin-campaigns.js'));
+  const cardB = [...domB.window.document.querySelectorAll('section.camp')].find((x) => x.textContent.includes('Sans options')), fsB = cardB.querySelector('.optfs');
+  assert(fsB.hidden && cardB.querySelector('.showopts'), 'a campaign without options: hidden menu and a button');
+  cardB.querySelector('.showopts').click(); assert(!fsB.hidden && !cardB.querySelector('.showopts') && domB.window.document.activeElement === fsB.querySelector('input'), 'clicking the button shows the menu (and removes the button)');
 
   // ---- the campaign form's add / remove buttons
   const dom = new JSDOM(await (await fetch(B + '/admin')).text(), { url: B + '/admin', runScripts: 'outside-only', pretendToBeVisual: true });
