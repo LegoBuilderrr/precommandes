@@ -206,7 +206,8 @@ button.refund:hover{background:var(--bad);color:#fff;box-shadow:none;filter:none
 .phead{display:flex;gap:.5em;align-items:center;padding:.6em .8em;cursor:pointer}.phead .pname{flex:1;font-weight:600}
 .pbody{padding:.2em 1.2em 1.2em 2.2em;border-top:1px solid #eee}.sum{color:var(--mut);font-size:.9rem;flex:1.5}
 .pbody h3{margin:2.2rem 0 .4em;font-size:.85rem;color:var(--mut);letter-spacing:.04em}.pbody h3:first-child{margin-top:1.2rem}
-textarea.pdesc{width:100%;font-size:1rem}
+textarea.pdesc{width:100%;font-size:1rem;min-height:6.5em}
+.ptext .desc{white-space:pre-line}
 .thumb{width:34px;height:34px;object-fit:cover;border-radius:2px;flex:none;background:#eef0ed}
 .grip{cursor:grab;color:var(--mut);user-select:none;padding:0 .3em;font-size:1.2rem}.grip:active{cursor:grabbing}
 .dragging{opacity:.4}.drop-before{box-shadow:0 -3px 0 0 var(--brand)}.drop-after{box-shadow:0 3px 0 0 var(--brand)}

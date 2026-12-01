@@ -68,7 +68,7 @@ const loadTree = async () => JSON.parse((await (await fetch(B + '/admin/produits
   // texts removed in this round
   assert(!/affichée sous son nom/.test(d.body.innerHTML) && !/Aucune : le produit est vendu tel quel/.test(d.body.innerHTML), 'removed help texts are gone');
   $('.phead', fresh()).click();
-  assert($('.pdesc', fresh()).placeholder === 'Une phrase pour présenter le produit', 'description placeholder: "Une phrase pour présenter le produit"');
+  assert($('.pdesc', fresh()).placeholder === 'Quelques phrases pour présenter le produit', 'description placeholder: "Quelques phrases pour présenter le produit"');
   const noOpts = $$('.pcard').filter((c) => $('.pbody', c) && !$$('.chip', c).length); assert(noOpts.every((c) => !$('.pbody .hint', c)), 'products without options show no help paragraph');
   $$('.phead .ibtn', fresh()).find((b) => b.title === 'Replier').click();
   // add product

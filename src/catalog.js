@@ -111,7 +111,7 @@ function validate(input, rates) {
       });
       if (!sizes.length) throw new Error(`« ${name} » doit avoir au moins un poids avec un prix.`);
       return { id: Number(p.id) || null, name, active: p.active ? 1 : 0, vat_bp: ownVat,
-        description: text(p.description, 300, `« ${name} » : description`),
+        description: text(p.description, 1000, `« ${name} » : description`),
         image_url: localImage(p.image_url, `« ${name} » : image`), info_url: url(p.info_url, `« ${name} » : lien d'information`), variants, sizes };
     });
     return { clean };

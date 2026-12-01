@@ -120,7 +120,7 @@
       ? h('img', { class: 'preview pick', src: p.image_url, alt: '', title: 'Cliquer pour changer l’image', tabindex: '0', role: 'button', onclick: pick, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } } })
       : h('button', { type: 'button', class: 'imgdrop', title: 'Cliquer pour ajouter une image', onclick: pick }, '+ Image');
     return [h('h3', {}, 'Description'),
-      h('textarea', { class: 'pdesc', rows: 2, maxlength: 300, placeholder: 'Une phrase pour présenter le produit', 'aria-label': 'Description', oninput: (e) => { p.description = e.target.value; touch(); } }, p.description || ''),
+      h('textarea', { class: 'pdesc', rows: 4, maxlength: 1000, placeholder: 'Quelques phrases pour présenter le produit', 'aria-label': 'Description', oninput: (e) => { p.description = e.target.value; touch(); } }, p.description || ''),
       h('h3', {}, 'Image'), h('div', { class: 'media' }, picture, file,
       h('div', { class: 'fields' },
         h('label', {}, 'Fiche produit (lien) :',
