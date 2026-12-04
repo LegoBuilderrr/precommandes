@@ -79,6 +79,7 @@ fieldset.plain{border:0;padding:0;margin:0;min-width:0}
 
 /* ---- 7. shop ---- */
 /* campaign header: admin-written HTML in a pale card (a leading <figure> becomes a photo with the text beside it) */
+.campstats{display:inline-flex;gap:1.4em;margin:.5em 0 .3em;padding:.35em .9em;background:#f4fbfe;border:1px solid #d6eff8;border-left:3px solid var(--brand);border-radius:4px;color:var(--ink)}.campstats b{font-size:1.05em}
 .campaign-header{margin:0 auto 1.5em;display:flow-root;width:fit-content;max-width:min(100%,680px);padding:1.1em 1.4em;background:#f4fbfe;border:1px solid #d6eff8;border-radius:8px;line-height:1.6;text-wrap:balance}
 .campaign-header img{max-width:100%;height:auto}
 .campaign-header img.zoomable{cursor:zoom-in}

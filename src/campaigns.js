@@ -45,7 +45,8 @@ function shopState(c, now = new Date()) {
 const list = () => db.prepare(`SELECT c.*,
   (SELECT COUNT(*) FROM products p WHERE p.campaign_id = c.id) AS products,
   (SELECT COUNT(*) FROM orders o WHERE o.campaign_id = c.id) AS orders,
-  (SELECT COUNT(*) FROM orders o WHERE o.campaign_id = c.id AND o.status = 'paid') AS paid_orders
+  (SELECT COUNT(*) FROM orders o WHERE o.campaign_id = c.id AND o.status = 'paid') AS paid_orders,
+  (SELECT COALESCE(SUM(o.total_cents), 0) FROM orders o WHERE o.campaign_id = c.id AND o.status = 'paid') AS paid_cents
   FROM campaigns c ORDER BY c.id`).all().map((c) => ({ ...c, state: shopState(c) }));
 // The campaign's checkout options: [{ title, description }] (what the customer picks one of before paying), and their question
 const optionsOf = (c) => { try { const a = JSON.parse(c.options_json || '[]'); return Array.isArray(a) ? a.filter((o) => o && o.title) : []; } catch { return []; } };

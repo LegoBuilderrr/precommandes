@@ -36,6 +36,9 @@ const openShop = (cid) => db().prepare('insert or ignore into deliveries (campai
   assert(r.status === 200 && html.includes('name="campaign" value="veggie-deli"') && html.includes('<h1 class="header">Veggie Deli</h1>'), 'campaign page shows "<name>" + hidden campaign field');
   assert((await get('/boutique/nope')).status === 404, 'unknown campaign slug -> 404');
   html = await (await get('/admin')).text(); assert(html.includes('Nouvelle campagne') && html.includes('Veggie Deli'), 'campaign list shows Veggie Deli');
+  { const d = db(); const want = d.prepare("SELECT COUNT(*) n, COALESCE(SUM(total_cents),0) c FROM orders WHERE campaign_id=1 AND status='paid'").get(); d.close();
+    const m = html.match(/<div class="campstats">Ventes : <b>(\d+)<\/b><span>Revenu : <b>([^<]+)<\/b><\/span><\/div>/);
+    assert(m && Number(m[1]) === want.n && m[2] === (want.c / 100).toFixed(2).replace('.', ',') + ' €', 'each campaign card shows "Ventes : N  Revenu : X €" from its paid orders (' + (m ? m[1] + ' / ' + m[2] : 'none') + ', expected ' + want.n + ' / ' + want.c + ')'); }
   assert(/<h1 class="pagetitle">Administration des précommandes<\/h1>/.test(html) && !/<h1[^>]*>Campagnes<\/h1>/.test(html) && /<title>Administration des précommandes @/.test(html), 'campaigns page title is "Administration des précommandes"');
   assert(/h1\.pagetitle\{margin-bottom:2\.2rem\}/.test(await (await get('/assets/style.css')).text()), 'space under the page title');
   assert(!/\d+ produits?( ·|<)|commandes? \(\d+ payées?\)/.test(html), 'campaign summary no longer shows the product / order counts');
