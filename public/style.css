@@ -79,7 +79,7 @@ fieldset.plain{border:0;padding:0;margin:0;min-width:0}
 
 /* ---- 7. shop ---- */
 /* campaign header: admin-written HTML in a pale card (a leading <figure> becomes a photo with the text beside it) */
-.campstats{display:inline-flex;gap:1.4em;margin:.5em 0 .3em;padding:.35em .9em;background:#f4fbfe;border:1px solid #d6eff8;border-left:3px solid var(--brand);border-radius:4px;color:var(--ink)}.campstats b{font-size:1.05em}
+.campstats{display:inline-flex;gap:1.2em;margin:.5em 0 .3em;padding:.25em .7em;background:#f4fbfe;border:1px solid #d6eff8;border-radius:4px;color:var(--ink);font-size:.85rem}.campstats b{font-weight:600}
 .campaign-header{margin:0 auto 1.5em;display:flow-root;width:fit-content;max-width:min(100%,680px);padding:1.1em 1.4em;background:#f4fbfe;border:1px solid #d6eff8;border-radius:8px;line-height:1.6;text-wrap:balance}
 .campaign-header img{max-width:100%;height:auto}
 .campaign-header img.zoomable{cursor:zoom-in}
@@ -328,7 +328,7 @@ body.admin main>.who{display:block;text-align:right;margin:0 0 .6em}
 /* checkout options in the campaign form: compact, one boxed line per option */
 .cform fieldset.optfs{border:1px solid #d6e3e8;border-radius:4px;padding:.4em .8em .7em;margin:0 0 1em}.optfs[hidden]{display:none}.optfs legend{font-size:.85rem;color:var(--mut);padding:0 .4em}
 .optfs>label{margin-bottom:.6em}
-.optrow{display:flex;align-items:center;gap:.4em;margin:0 0 .35em;padding:.2em .4em .2em .6em;background:#f4fbfe;border:1px solid #d6eff8;border-left:3px solid var(--brand);border-radius:3px}
+.optrow{display:flex;align-items:center;gap:.4em;margin:0 0 .35em;padding:.2em .4em .2em .6em;background:#f4fbfe;border:1px solid #d6eff8;border-radius:3px}
 .optrow input{margin:0;min-width:0;box-sizing:border-box}.optrow input[name=option_title]{flex:0 0 32%;font-weight:600}.optrow input[name=option_description]{flex:1 1 auto}
 .showopts{margin:0 0 1em}
 @media (max-width:600px){.optrow{flex-wrap:wrap}.optrow input[name=option_title],.optrow input[name=option_description]{flex:1 1 100%}}
