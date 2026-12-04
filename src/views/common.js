@@ -11,7 +11,7 @@ const json = (x) => JSON.stringify(x).replace(/</g, '\\u003c');
 const layout = (title, body, { admin = false, script = '', head = '', bar = '' } = {}) =>
   `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}<title>${esc(title)} @ l'éléfàn</title>` +
   '<link rel="icon" href="/assets/favicon.png"><link rel="stylesheet" href="/assets/style.css"><body class="' + (admin ? 'admin' : 'shop') + '">' +
-  '<header><nav class="topnav"><div class="navin"><a class="brand" href="/"><span class="long">Pré-commandes @ l\'éléfàn</span><span class="short">L\'éléfàn</span></a>' +
+  '<header><nav class="topnav"><div class="navin"><a class="brand" href="/"><span class="long">Précommandes @ l\'éléfàn</span><span class="short">L\'éléfàn</span></a>' +
   '</div></nav></header>' + bar +
   `<main>${body}</main><footer class="pagefoot">© L'éléfàn · Un problème sur cette page ? <a href="https://barrissement.lelefan.org/adherents/channels/informatique" target="_blank" rel="noopener noreferrer">Contactez l'équipe informatique</a></footer>${script}</body></html>`;
 

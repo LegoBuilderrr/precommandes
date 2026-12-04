@@ -40,8 +40,8 @@ function landing(campaigns) {
   return layout('Précommandes', `<h1 class="header">Précommandes</h1>${list}`);
 }
 
-// Title of a campaign's shop page: always "Précommandes <name>" (a name that already starts with "Précommande(s)" is not doubled).
-const shopTitle = (c) => `Précommandes ${String(c.name).replace(/^pr[ée]-?commandes?\s*[:\-–—]?\s*/i, '')}`.trim();
+// Title of a campaign's shop page: the campaign name, without a leading "Précommande(s)".
+const shopTitle = (c) => String(c.name).replace(/^pr[ée]-?commandes?\s*[:\-–—]?\s*/i, '').trim() || String(c.name);
 const campaignHeader = (c) => (c.header_html ? `<div class="campaign-header">${c.header_html}</div>` : '');
 
 // Under the title of a shop page: the next delivery and, when orders are closed, why (the page itself stays viewable).

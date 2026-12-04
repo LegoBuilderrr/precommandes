@@ -33,7 +33,7 @@ const openShop = (cid) => db().prepare('insert or ignore into deliveries (campai
   r = await get('/'); html = await r.text(); assert(r.status === 200 && html.includes('<h1 class="header">Précommandes</h1>') && html.includes('<a class="card shopcard" href="/boutique/veggie-deli"><h2>Veggie Deli</h2>') && /Limite de commande : <b>[^<]+<\/b>/.test(html) && /Prochaine livraison : <b>[^<]+<\/b>/.test(html), 'single open campaign: the index still lists it (no redirect)');
   r = await get('/precommandes'); const html2 = await r.text(); assert(r.status === 200 && html2 === html && (await get('/precommandes/')).status === 200, '/precommandes serves the same index');
   r = await get('/boutique/veggie-deli'); html = await r.text();
-  assert(r.status === 200 && html.includes('name="campaign" value="veggie-deli"') && html.includes('<h1 class="header">Précommandes Veggie Deli</h1>'), 'campaign page shows "Précommandes <name>" + hidden campaign field');
+  assert(r.status === 200 && html.includes('name="campaign" value="veggie-deli"') && html.includes('<h1 class="header">Veggie Deli</h1>'), 'campaign page shows "<name>" + hidden campaign field');
   assert((await get('/boutique/nope')).status === 404, 'unknown campaign slug -> 404');
   html = await (await get('/admin')).text(); assert(html.includes('Nouvelle campagne') && html.includes('Veggie Deli'), 'campaign list shows Veggie Deli');
   assert(/<h1 class="pagetitle">Administration des précommandes<\/h1>/.test(html) && !/<h1[^>]*>Campagnes<\/h1>/.test(html) && /<title>Administration des précommandes @/.test(html), 'campaigns page title is "Administration des précommandes"');
@@ -47,15 +47,15 @@ const openShop = (cid) => db().prepare('insert or ignore into deliveries (campai
   assert(!/id="search"|class="search"|type="search"|no-result/.test(html) && !/Plateforme de test/.test(html), 'store page has no search bar and no "plateforme de test" container');
   assert((html.match(/<section class="card" data-product>/g) || []).length === 13, 'all 13 product cards are still there');
 
-  // --- shop page title: always "Précommandes <name>"; campaigns have no description any more
+  // --- shop page title: the campaign name; campaigns have no description any more
   html = await (await get('/boutique/veggie-deli')).text();
-  assert(/<h1 class="header">Précommandes Veggie Deli<\/h1>/.test(html) && !/class="lead"/.test(html), 'title "Précommandes Veggie Deli", no description line under it');
-  assert(/<title>Précommandes Veggie Deli @/.test(html), 'browser tab title uses it too');
+  assert(/<h1 class="header">Veggie Deli<\/h1>/.test(html) && !/class="lead"/.test(html), 'title "Veggie Deli", no description line under it');
+  assert(/<title>Veggie Deli @/.test(html), 'browser tab title uses it too');
   await post('/admin/campagnes/enregistrer', { id: '1', name: 'Précommande Noël' });
-  html = await (await get('/boutique/precommande-noel')).text(); assert(html.includes('<h1 class="header">Précommandes Noël</h1>'), 'a name already starting with "Précommande" is not doubled');
+  html = await (await get('/boutique/precommande-noel')).text(); assert(html.includes('<h1 class="header">Noël</h1>'), 'a leading "Précommande" is dropped from the name');
   await post('/admin/campagnes/enregistrer', { id: '1', name: 'Veggie Deli' });
   db().exec('delete from deliveries where campaign_id = 1');
-  html = await (await get('/boutique/veggie-deli')).text(); assert(html.includes('<h1 class="header">Précommandes Veggie Deli</h1>') && !/class="lead"/.test(html) && html.includes('Les commandes sont fermées pour le moment'), 'a shop without delivery has the same title and says orders are closed');
+  html = await (await get('/boutique/veggie-deli')).text(); assert(html.includes('<h1 class="header">Veggie Deli</h1>') && !/class="lead"/.test(html) && html.includes('Les commandes sont fermées pour le moment'), 'a shop without delivery has the same title and says orders are closed');
   openShop(1);
   assert(!rows("select name from pragma_table_info('campaigns')").some((c) => c.name === 'description'), 'campaigns table has no description column');
   html = await (await get('/admin')).text();
