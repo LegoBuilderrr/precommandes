@@ -17,24 +17,33 @@
   }
 
   // Click a picture: show it larger in a popup (closes on click, on the ✕ button or with Esc).
-  // Without JavaScript the link still opens the picture in a new tab.
-  function openLightbox(link) {
-    const img = link.querySelector('img');
-    const box = document.createElement('div'); box.className = 'lightbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', img.alt);
+  // Without JavaScript a product picture's link still opens the picture in a new tab.
+  function openLightbox(src, caption, back) {
+    const box = document.createElement('div'); box.className = 'lightbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', caption || 'Image');
     const fig = document.createElement('figure');
-    const big = document.createElement('img'); big.src = link.href; big.alt = img.alt;
-    const cap = document.createElement('figcaption'); cap.textContent = img.alt;
+    const big = document.createElement('img'); big.src = src; big.alt = caption;
+    fig.append(big);
+    if (caption) { const cap = document.createElement('figcaption'); cap.textContent = caption; fig.append(cap); }
     const x = document.createElement('button'); x.type = 'button'; x.className = 'lb-close'; x.setAttribute('aria-label', 'Fermer'); x.textContent = '✕';
-    fig.append(big, cap); box.append(fig, x); document.body.append(box);
+    box.append(fig, x); document.body.append(box);
     document.body.style.overflow = 'hidden';
-    const close = () => { box.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', onKey); link.focus(); };
+    const close = () => { box.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', onKey); back.focus(); };
     const onKey = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', onKey); box.addEventListener('click', close); x.focus();
   }
   form.addEventListener('click', (e) => {
     const link = e.target.closest('a.pimglink');
-    if (link) { e.preventDefault(); openLightbox(link); }
+    if (link) { e.preventDefault(); const img = link.querySelector('img'); openLightbox(link.href, img.alt, link); }
   });
+
+  // Pictures in the campaign description (not those already inside a link) open the same way, by click or Enter.
+  const headerImgs = [...document.querySelectorAll('.campaign-header img')].filter((img) => !img.closest('a'));
+  for (const img of headerImgs) {
+    img.classList.add('zoomable'); img.tabIndex = 0; img.setAttribute('role', 'button'); img.title = 'Agrandir';
+    const caption = () => img.closest('figure')?.querySelector('figcaption')?.textContent.trim() || img.alt;
+    img.addEventListener('click', () => openLightbox(img.currentSrc || img.src, caption(), img));
+    img.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLightbox(img.currentSrc || img.src, caption(), img); } });
+  }
 
   if (!$('pay')) return;   // closed shop: the page is only to look at, there is nothing to order
 

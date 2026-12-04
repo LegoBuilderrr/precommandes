@@ -78,6 +78,17 @@ const assert = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) pro
   const links = w.document.querySelectorAll('.pimglink').length; const img0 = w.document.querySelector('.pimg');
   img0.dispatchEvent(new w.Event('error')); assert(w.document.querySelectorAll('.pimglink').length === links - 1, 'broken picture is removed (' + links + ' -> ' + w.document.querySelectorAll('.pimglink').length + ')');
   assert(w.document.querySelectorAll('a.info[target=_blank][rel*=noopener]').length >= 1, 'info links open in a new tab with noopener');
+  // pictures in the campaign description open larger in the popup (those inside a link are left alone)
+  const hdr = html.replace('<form', '<div class="campaign-header"><figure><img src="/a.jpg" alt="Photo A"><figcaption>Le fondateur</figcaption></figure><p><img src="/b.jpg" alt="B"></p><a href="/x"><img src="/c.jpg" alt="C"></a></div><form');
+  const d3 = new JSDOM(hdr, { url: B + '/', runScripts: 'outside-only', pretendToBeVisual: true }); d3.window.eval(js); const q3 = (s) => d3.window.document.querySelector(s);
+  const himgs = [...d3.window.document.querySelectorAll('.campaign-header img')];
+  assert(himgs[0].classList.contains('zoomable') && himgs[1].classList.contains('zoomable') && !himgs[2].classList.contains('zoomable'), 'description pictures are zoomable, except one inside a link');
+  himgs[0].dispatchEvent(new d3.window.MouseEvent('click', { bubbles: true }));
+  assert(q3('.lightbox img')?.getAttribute('src') === B + '/a.jpg' && q3('.lightbox figcaption')?.textContent === 'Le fondateur', 'click opens the picture larger, with its caption');
+  q3('.lightbox').dispatchEvent(new d3.window.MouseEvent('click', { bubbles: true })); assert(!q3('.lightbox'), 'click closes it');
+  himgs[1].dispatchEvent(new d3.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  assert(q3('.lightbox img')?.getAttribute('src') === B + '/b.jpg' && q3('.lightbox figcaption')?.textContent === 'B', 'Enter opens it too (caption from alt)');
+  d3.window.document.dispatchEvent(new d3.window.KeyboardEvent('keydown', { key: 'Escape' })); assert(!q3('.lightbox'), 'Esc closes it');
   // inputs posted by the form match what the server expects
   const names = [...w.document.querySelectorAll('input[data-price]')].map((i) => i.name);
   assert(names.length === 60 && names.every((n) => /^q_\d+_\d+$/.test(n)), '60 quantity inputs named q_<size>_<variant>');
