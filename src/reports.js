@@ -21,7 +21,23 @@ function salesTotals(campaignId) {
     COALESCE(SUM(CASE WHEN status='refunded' THEN total_cents END),0) AS refunded_cents, COALESCE(SUM(status='refunded'),0) AS refunded_orders
     FROM orders WHERE campaign_id = ?`).get(campaignId);
   return Object.assign(k, db.prepare(`SELECT COALESCE(SUM(oi.qty*oi.grams),0) AS paid_grams, COALESCE(SUM(oi.qty*oi.ml),0) AS paid_ml, COALESCE(SUM(CASE WHEN oi.grams IS NULL AND oi.ml IS NULL THEN oi.qty END),0) AS paid_noweight
-    FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.status='paid' AND o.campaign_id = ?`).get(campaignId));
+    FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.status='paid' AND o.campaign_id = ?`).get(campaignId), { measure: measureOf(campaignId) });
+}
+
+// The quantity counter of a campaign: only when all its prices use the same unit (weight, volume, "unité" or the same free text);
+// null for a mixed catalogue (adding kilos to bottles would mean nothing).
+// { kind: 'weight' | 'volume' | 'unit' | 'text', label, total } (grams, millilitres, units or articles, paid orders only)
+function measureOf(campaignId) {
+  const sizes = db.prepare('SELECT s.grams, s.ml, s.units, s.label FROM sizes s JOIN products p ON p.id = s.product_id WHERE p.campaign_id = ?').all(campaignId);
+  const key = (s) => (s.grams != null ? 'weight' : s.ml != null ? 'volume' : s.units != null ? 'unit' : 'text:' + s.label.trim().toLowerCase());
+  const keys = new Set(sizes.map(key));
+  if (keys.size !== 1) return null;
+  const kind = key(sizes[0]).split(':')[0];
+  const sum = (expr, where = '1') => db.prepare(`SELECT COALESCE(SUM(${expr}),0) AS n FROM order_items oi JOIN orders o ON o.id=oi.order_id
+    LEFT JOIN sizes s ON s.id = oi.size_id WHERE o.status='paid' AND o.campaign_id = ? AND ${where}`).get(campaignId).n;
+  const total = kind === 'weight' ? sum('oi.qty*oi.grams') : kind === 'volume' ? sum('oi.qty*oi.ml')
+    : kind === 'unit' ? sum('oi.qty*COALESCE(s.units,1)', 'oi.grams IS NULL AND oi.ml IS NULL') : sum('oi.qty', 'oi.grams IS NULL AND oi.ml IS NULL');
+  return { kind, label: sizes[0].label.trim(), total };
 }
 
 const paymentsPerDay = (campaignId) => db.prepare(`SELECT date(paid_at) AS day, COUNT(*) AS n, SUM(total_cents) AS cents FROM orders WHERE status='paid' AND campaign_id = ? GROUP BY day ORDER BY day DESC`).all(campaignId);

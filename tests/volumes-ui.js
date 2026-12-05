@@ -70,6 +70,34 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await setMin('0', 'L'); html = await (await fetch(B + '/admin')).text(); assert(camp().k === '' && camp().v === 0 && !html.includes('Seuil 2 L') && !/sous réserve/.test(await shopText()), '0 removes the minimum');
   r = await setMin('-1', 'L'); assert(/seuil/i.test(decodeURIComponent(r.headers.get('location'))) && camp().k === '', 'a negative minimum is refused');
 
+  // ---- quantity counter: only when every price of the campaign uses the same unit
+  {
+    r = await post('/admin/campagnes/creer', form({ name: 'Mix' })); const mid = Number(/c=(\d+)/.exec(r.headers.get('location'))[1]);
+    const saveM = async (products) => (await post(`/admin/api/catalogue?c=${mid}`, JSON.stringify(products.map(([name, sizes]) => ({ name, active: true, description: '', image_url: '', info_url: '', variants: [], sizes }))), 'application/json')).status;
+    const kpiCells = async () => ((await (await fetch(B + `/admin/commandes?c=${mid}&mode=produits`)).text()).match(/<div class="kpi">[\s\S]*?<\/div>/g) || []).map((x) => x.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+    const sell = (lines) => {   // one paid order: [[size label, qty]]
+      sdb.exec(`insert into orders (campaign_id,campaign,first_name,last_name,member_no,email,total_cents,status,comment) values (${mid},'Mix','Al','Mix','1','m@example.org',100,'paid','')`);
+      const id = sdb.prepare('select max(id) id from orders').get().id;
+      for (const [lab, qty] of lines) { const z = sdb.prepare('select s.* from sizes s join products p on p.id=s.product_id where p.campaign_id=? and s.label=?').get(mid, lab); sdb.prepare('insert into order_items (order_id,size_id,product,size,unit_cents,qty,grams,ml) values (?,?,?,?,?,?,?,?)').run(id, z.id, 'P', lab, 100, qty, z.grams, z.ml); }
+    };
+    const clean = () => sdb.exec(`delete from orders where campaign_id=${mid}`);
+    let st = await saveM([['Riz', [{ unit: 'g', amount: '500', price: '2', active: true }]], ['Jus', [{ unit: 'cL', amount: '33', price: '2', active: true }]]]);
+    sell([['500gr', 2], ['33cL', 1]]);
+    let c = await kpiCells(); assert(st === 200 && c.length === 1 && /encaissé/.test(c[0]), 'kg + L in the same campaign: no quantity counter (' + c.join(' | ') + ')');
+    let hc = await (await fetch(B + `/admin/commandes?c=${mid}&mode=clients`)).text(); assert(!/Poids : |Volume : /.test(hc), 'mixed units: no weight / volume total under each order either');
+    clean(); st = await saveM([['Riz', [{ unit: 'g', amount: '500', price: '2', active: true }, { unit: 'kg', amount: '1', price: '3', active: true }]]]); sell([['500gr', 2], ['1kg', 1]]);
+    c = await kpiCells(); hc = await (await fetch(B + `/admin/commandes?c=${mid}&mode=clients`)).text();
+    assert(c.length === 2 && c[1] === '2 kg total' && hc.includes('Poids : 2 000 g'), 'weights only: "2 kg total" and the weight under the order (' + c.join(' | ') + ')');
+    clean(); st = await saveM([['Oeufs', [{ unit: 'unit', amount: '1', price: '1', active: true }, { unit: 'unit', amount: '6', price: '5', active: true }]]]); sell([['6 unités', 2], ['1 unité', 1]]);
+    c = await kpiCells(); assert(st === 200 && c[1] === '13 unités au total', 'units only: total number of units (' + c.join(' | ') + ')');
+    clean(); st = await saveM([['Miel', [{ unit: 'text', label: 'pot', price: '6', active: true }]], ['Confiture', [{ unit: 'text', label: 'Pot', price: '4', active: true }]]]); sell([['pot', 3], ['Pot', 2]]);
+    c = await kpiCells(); assert(st === 200 && c[1] === '5 « pot » au total', 'the same free text everywhere: count of articles (' + c.join(' | ') + ')');
+    clean(); st = await saveM([['Miel', [{ unit: 'text', label: 'pot', price: '6', active: true }]], ['Thé', [{ unit: 'text', label: 'sachet', price: '4', active: true }]]]);
+    c = await kpiCells(); assert(st === 200 && c.length === 1, 'two different free texts: no counter (' + c.join(' | ') + ')');
+    clean(); st = await saveM([['Miel', [{ unit: 'text', label: 'pot', price: '6', active: true }]], ['Riz', [{ unit: 'g', amount: '500', price: '2', active: true }]]]);
+    c = await kpiCells(); assert(st === 200 && c.length === 1, 'free text + weight: no counter');
+  }
+
   // ---- picture for the campaign description
   html = await (await fetch(B + '/admin')).text();
   assert(html.includes('upimg"') && html.includes('class="upfile"') && html.includes('accept="image/jpeg,image/png,image/webp,image/gif"'), 'campaigns page: “Téléverser une image” under the description');

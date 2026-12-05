@@ -6,7 +6,8 @@ const { esc, euros, label, json, layout, frDay, thresholdText } = require('./com
 // admin weights are always grams ("84 910 g"), except the total to prepare which is in kg
 const fmtG = (g) => `${String(Math.round(g)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} g`;
 const fmtKg = (g) => `${(g / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kg`;
-const orderWeight = (items = []) => {
+const orderWeight = (items = [], measure = null) => {
+  if (!measure || (measure.kind !== 'weight' && measure.kind !== 'volume')) return '';   // mixed units: no total per order either
   const g = items.reduce((n, i) => n + i.qty * (i.grams || 0), 0), ml = items.reduce((n, i) => n + i.qty * (i.ml || 0), 0);
   const parts = [g ? `Poids : ${fmtG(g)}` : '', ml ? `Volume : ${fmtVolume(ml)}` : ''].filter(Boolean);
   return parts.length ? `<br><small class="hint">${parts.join(' · ')}</small>` : '';
@@ -35,8 +36,14 @@ const campaignBar = (ctx, action, mode = '') => `<div class="campbar"><div class
 // The two ways of looking at a campaign's orders: per product, or per customer (one line per order).
 const tabs = (cid, mode) => `<div class="tabs"><a class="tab${mode === 'produits' ? ' on' : ''}" href="/admin/commandes?c=${cid}&mode=produits">Produits</a><a class="tab${mode === 'clients' ? ' on' : ''}" href="/admin/commandes?c=${cid}&mode=clients">Clients</a></div>`;
 
+// the quantity cell only for a campaign whose prices all use the same unit (k.measure, see reports.measureOf)
+const measureKpi = (m) => !m ? ''
+  : m.kind === 'weight' ? `<div class="kpi"><b>${fmtKg(m.total)}</b>total</div>`
+  : m.kind === 'volume' ? `<div class="kpi"><b>${fmtVolume(m.total)}</b>volume total</div>`
+  : m.kind === 'unit' ? `<div class="kpi"><b>${m.total}</b>unités au total</div>`
+  : `<div class="kpi"><b>${m.total}</b>« ${esc(m.label)} » au total</div>`;
 const kpis = (k) => `<div class="kpis"><div class="kpi"><b>${euros(k.paid_cents)}</b>encaissé (${k.paid_orders} commandes)</div>
-<div class="kpi"><b>${fmtKg(k.paid_grams)}</b>total${k.paid_noweight ? `<small class="hint">${k.paid_noweight} article(s) sans poids non comptés</small>` : ''}</div>${k.paid_ml ? `<div class="kpi"><b>${fmtVolume(k.paid_ml)}</b>volume total</div>` : ''}${k.refunded_orders ? `<div class="kpi"><b>${euros(k.refunded_cents)}</b>remboursé (${k.refunded_orders} commandes)</div>` : ''}</div>`;
+${measureKpi(k.measure)}${k.refunded_orders ? `<div class="kpi"><b>${euros(k.refunded_cents)}</b>remboursé (${k.refunded_orders} commandes)</div>` : ''}</div>`;
 
 function dashboard(k, rows, perDay, msg, ctx) {
   const byProduct = new Map();
@@ -85,7 +92,7 @@ function ordersPage(orders, itemsByOrder, msg, ctx, k, byChoice = []) {
     // only a paid order can be ticked (bulk step change); the data-* attributes feed the column sorting
     const pick = o.status === 'paid' ? `<input type="checkbox" class="rowsel" data-id="${o.id}" aria-label="Sélectionner la commande n°${o.number}">` : '';
     return `<tr${UNPAID.includes(o.status) ? ' class="unpaid"' : ''} data-id="${o.id}" data-num="${o.number ?? ''}" data-date="${esc(o.created_at)}" data-name="${esc(`${o.last_name} ${o.first_name}`.toLowerCase())}"><td class="sel">${pick}<td>${o.number ?? '—'}${o.demo ? '<br><small class="pill demo">démo</small>' : ''}<td>${esc(o.created_at)}<td>${esc(o.first_name)} ${esc(o.last_name)}<br>${esc(o.email)}` +
-      `<td>${(itemsByOrder.get(o.id) || []).map(lineText).join('<br>')}${orderWeight(itemsByOrder.get(o.id))}${o.comment ? `<br><i>${esc(o.comment)}</i>` : ''}${hasOptions && o.choice ? `<br><small class="hint">${esc(o.choice_label)} : <b>${esc(o.choice)}</b></small>` : ''}<td class="num">${euros(o.total_cents)}${refund ? `<br>${refund}` : ''}` +
+      `<td>${(itemsByOrder.get(o.id) || []).map(lineText).join('<br>')}${orderWeight(itemsByOrder.get(o.id), k.measure)}${o.comment ? `<br><i>${esc(o.comment)}</i>` : ''}${hasOptions && o.choice ? `<br><small class="hint">${esc(o.choice_label)} : <b>${esc(o.choice)}</b></small>` : ''}<td class="num">${euros(o.total_cents)}${refund ? `<br>${refund}` : ''}` +
       `<td class="st ${esc(o.status)}">${status}</tr>`;
   }).join('');
   return layout('Commandes', `<h1>Commandes</h1>${msg ? `<p class="note">${esc(msg)}</p>` : ''}
