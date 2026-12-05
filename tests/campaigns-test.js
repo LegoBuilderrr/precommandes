@@ -153,7 +153,7 @@ const openShop = (cid) => db().prepare('insert or ignore into deliveries (campai
   assert(!/>Ventes<\/a>/.test(html) && !html.includes('Adresse de la page') && !html.includes('name="slug"'), 'no "Ventes" button; no "Adresse de la page" field');
   const form = cards[0].slice(cards[0].indexOf('<form method="post" action="/admin/campagnes/enregistrer"'));
   const pos = (s) => form.indexOf(s);
-  assert(!html.includes('<label>État') && !html.includes('name="status"') && pos('<label>Nom') > 0 && pos('<label>Nom') < pos('Dates de livraison') && pos('Dates de livraison') < pos('<label>Délai maximum de commande') && pos('<label>Délai maximum de commande') < pos('<label>En-tête HTML'), 'edit form: Nom, Dates de livraison, Délai maximum de commande, En-tête HTML (no État)');
+  assert(!html.includes('<label>État') && !html.includes('name="status"') && pos('<label>Nom') > 0 && pos('<label>Nom') < pos('Dates de livraison') && pos('Dates de livraison') < pos('<label>Ecart entre la fin des commandes') && pos('<label>Ecart entre la fin des commandes') < pos('<label>En-tête HTML'), 'edit form: Nom, Dates de livraison, Délai maximum de commande, En-tête HTML (no État)');
 
   // --- renames and layout of the Commandes page
   for (const mode of ['produits', 'clients']) {

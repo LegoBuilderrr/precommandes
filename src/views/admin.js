@@ -127,7 +127,7 @@ ${thresholdHint(c.state)}
 <fieldset class="dates"><legend>Dates de livraison</legend>
 <div class="datelist">${[...c.state.dates, ''].map((d) => `<div class="daterow"><input type="date" name="delivery_date" value="${esc(d)}"><button type="button" class="ibtn rmdate" title="Retirer cette date" aria-label="Retirer cette date">✕</button></div>`).join('')}</div>
 <button type="button" class="flat adddate">+ Ajouter une date</button></fieldset>
-<label>Délai maximum de commande (jours avant la livraison)<input type="number" name="lead_days" min="0" max="365" step="1" value="${Number(c.lead_days) || 0}" required></label>
+<label>Ecart entre la fin des commandes et la livraison (jours)<input type="number" name="lead_days" min="0" max="365" step="1" value="${Number(c.lead_days) || 0}" required></label>
 <label>Seuil minimum (0 = aucun seuil)<span class="minrow"><input type="number" name="min_value" min="0" step="any" required value="${c.min_kind === 'money' ? c.min_value / 100 : c.min_kind === 'weight' || c.min_kind === 'volume' ? c.min_value / 1000 : 0}">
 <select name="min_unit" aria-label="Unité du seuil"><option value="kg"${c.min_kind !== 'money' && c.min_kind !== 'volume' ? ' selected' : ''}>kg</option><option value="L"${c.min_kind === 'volume' ? ' selected' : ''}>L</option><option value="eur"${c.min_kind === 'money' ? ' selected' : ''}>€</option></select></span></label>
 ${optionsOf(c).length || c.options_title ? '' : '<button type="button" class="flat showopts">+ Ajouter des options lors du paiement</button>'}
