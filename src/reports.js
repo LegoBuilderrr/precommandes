@@ -61,9 +61,10 @@ const salesByChoice = (campaignId) => db.prepare(`SELECT choice_label, choice, C
   WHERE status = 'paid' AND campaign_id = ? AND choice <> '' GROUP BY choice_label, choice ORDER BY orders DESC, choice`).all(campaignId);
 
 const STEP_FR = { prepared: 'Préparée', contacted: 'Contactée', collected: 'Retirée' };
+// orders never paid (pending, failed) are left out of the file
 const ordersCsv = (campaignId) => {
   const camp = campaigns.byId(campaignId), hasOptions = !!camp && campaigns.optionsOf(camp).length > 0;   // the option column only exists for a campaign with options
-  const rows = db.prepare(`SELECT o.*, oi.product, oi.variant, oi.size, oi.size_name, oi.qty, oi.unit_cents, oi.grams, oi.ml FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.campaign_id = ? ORDER BY o.id, oi.id`).all(campaignId);
+  const rows = db.prepare(`SELECT o.*, oi.product, oi.variant, oi.size, oi.size_name, oi.qty, oi.unit_cents, oi.grams, oi.ml FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.campaign_id = ? AND o.status NOT IN ('pending', 'failed') ORDER BY o.id, oi.id`).all(campaignId);
   return csv([['Commande', 'Date', 'Statut', 'Prénom', 'Nom', 'Email', 'Commentaire', 'Produit', 'Option', 'Nom du prix', 'Poids (g)', 'Quantité', 'Poids total (g)', 'Prix unitaire (€)', 'Ligne (€)', 'Étape', 'Volume (L)', 'Volume total (L)', ...(hasOptions ? ['Option choisie'] : [])],
     ...rows.map((r) => [r.number ?? '', r.created_at, r.status, r.first_name, r.last_name, r.email, r.comment, r.product, r.variant, r.size_name, r.grams ?? (r.ml == null ? r.size : ''), r.qty, r.grams == null ? '' : r.grams * r.qty, eur(r.unit_cents), eur(r.unit_cents * r.qty), STEP_FR[r.step] || '', r.ml == null ? '' : litres(r.ml), r.ml == null ? '' : litres(r.ml * r.qty), ...(hasOptions ? [r.choice ? `${r.choice_label} : ${r.choice}` : ''] : [])])]);
 };

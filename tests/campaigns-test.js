@@ -261,6 +261,10 @@ const openShop = (cid) => db().prepare('insert or ignore into deliveries (campai
   const rawO = (await (await get('/admin/commandes.csv?c=1')).text()), rawT = (await (await get('/admin/totaux.csv?c=1')).text());
   assert(!/Campagne|Veggie Deli|Noël/.test(rawO + rawT), 'no campaign name or column in either CSV');
   assert(!/payé|payée/i.test(oc[0].join() + tc[0].join()), 'no "payé(e)" in the CSV headers');
+  { const ids = ['pending', 'failed'].map((status) => addOrder({ cid: 1, campaign: 'Veggie Deli', total: 100, status, item: { pid: fp.pid, sid: fp.sid, product: 'Foulet nature', size: '2,5kg', cents: 100, qty: 1, grams: 2500 } }));
+    const after = cellsOf(await (await get('/admin/commandes.csv?c=1')).text());
+    assert(after.length === oc.length && !after.some((c) => c[2] === 'pending' || c[2] === 'failed'), 'orders CSV: pending and failed orders are left out');
+    db().prepare('delete from orders where id in (?,?)').run(...ids); }
   const orow = oc.find((c) => c[0] === String(numOf(heavy))), trow = tc.find((c) => c[0] === 'Foulet nature' && c[3] === '2500');
   assert(orow && orow[10] === '2500' && orow[11] === '2' && orow[12] === '5000', 'orders CSV: "2,5kg" is exported as 2500 g, line weight 5000 g: ' + (orow && orow.slice(7, 13).join('|')));
   assert(trow && trow[4] === '2' && trow[5] === '5000', 'totals CSV: unit weight 2500, quantity 2, total 5000 g: ' + (trow && trow.join('|')));
